@@ -1,0 +1,13 @@
+[Unit]
+Description=Mixxx integration tmux dashboard
+After=default.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+ExecStart=%h/.local/share/mixxx-integration/dashboard/dashboard-tmux.sh --supervise
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

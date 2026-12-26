@@ -1,0 +1,17 @@
+[Unit]
+Description=Mixxx integration supervised job %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+ExecStart=%h/.local/share/mixxx-integration/bin/integration-supervise %i
+Restart=on-abnormal
+RestartSec=30s
+TimeoutStopSec=90s
+KillMode=mixed
+Nice=10
+
+[Install]
+WantedBy=default.target

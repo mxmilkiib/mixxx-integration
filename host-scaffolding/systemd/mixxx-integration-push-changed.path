@@ -1,0 +1,9 @@
+[Unit]
+Description=Start throttled Mixxx branch pushes after the isolated integration gate succeeds
+
+[Path]
+PathExists=%h/.local/state/mixxx-integration/isolated-test-gate/success
+Unit=mixxx-integration-push-changed.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Watch Mixxx integration CI run %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+ExecStart=%h/.local/share/mixxx-integration/bin/integration-ci-watch %i
+Restart=on-failure
+RestartSec=30s
+
+[Install]
+WantedBy=default.target

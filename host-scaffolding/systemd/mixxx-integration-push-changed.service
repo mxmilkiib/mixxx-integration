@@ -1,0 +1,17 @@
+[Unit]
+Description=Mixxx integration throttled content-changed branch pushes
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+ExecStart=%h/.local/share/mixxx-integration/bin/integration-supervise push-changed
+Restart=on-abnormal
+RestartSec=5min
+TimeoutStopSec=90s
+KillMode=mixed
+Nice=10
+
+[Install]
+WantedBy=default.target
