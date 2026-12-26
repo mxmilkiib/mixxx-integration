@@ -1695,47 +1695,6 @@ quick_integration() {
     status "DONE quick_integration: integration tree built; tests and remote CI skipped"
 }
 
-# ── mode: sync_gist ────────────────────────────────────────────────────────────
-# Syncs every infrastructure file to the Gist after a successful pipeline run or
-# on demand. Reads the Gist ID from the document header. Non-fatal — a gist sync
-# failure warns but does not block branch operations.
-
-GIST_ID="5fb35c401736efed47ad7d78268c80b6"
-
-sync_gist() {
-    status "PHASE sync_gist — syncing infrastructure files to gist $GIST_ID"
-    local file gist_name failed=()
-    local -A gist_map=(
-        ["INTEGRATION.md"]="INTEGRATION.md"
-        ["mixxx-milkii-integration-update-branches.sh"]="mixxx-milkii-integration-update-branches.sh"
-        ["mixxx-milkii-integration-pre-push.sh"]="mixxx-milkii-integration-pre-push.sh"
-        ["mixxx-milkii-integration-push-changed-throttled.sh"]="mixxx-milkii-integration-push-changed-throttled.sh"
-        ["mixxx-milkii-integration-gdb-run.sh"]="mixxx-milkii-integration-gdb-run.sh"
-        [".github/workflows/mixxx-milkii-integration-manjaro-release.yml"]="mixxx-milkii-integration-manjaro-release.yml"
-        [".github/workflows/mixxx-milkii-integration-auto-promote.yml"]="mixxx-milkii-integration-auto-promote.yml"
-    )
-    for file in "${!gist_map[@]}"; do
-        local local_path="$MIXXX_MAIN/$file"
-        local gist_name="${gist_map[$file]}"
-        if [[ ! -f "$local_path" ]]; then
-            status "  WARN: $file not found, skipping"
-            failed+=("$file")
-            continue
-        fi
-        if gh gist edit "$GIST_ID" --filename "$gist_name" "$local_path" 2>/dev/null; then
-            status "  OK synced: $gist_name"
-        else
-            status "  FAIL syncing: $gist_name"
-            failed+=("$file")
-        fi
-    done
-    if [[ ${#failed[@]} -gt 0 ]]; then
-        status "WARN sync_gist: ${#failed[@]} file(s) failed to sync"
-        return 1
-    fi
-    status "DONE sync_gist: all infrastructure files synced"
-}
-
 # ── dispatch ───────────────────────────────────────────────────────────────────
 
 # Optional --dry-run as second arg: currently only --remerge-integration honours
@@ -1757,10 +1716,9 @@ case "${1:-}" in
     --push-integrating)          push_integrating ;;
     --promote-integrated)        promote_integrated ;;
     --validate-repair-candidate) validate_repair_candidate ;;
-    --sync-gist)                 sync_gist ;;
-    --rebase-merge-test-push)    rebase_merge_test_push; sync_gist || true ;;
-    --rebase-merge-test-push-promote) rebase_merge_test_push_promote; sync_gist || true ;;
+    --rebase-merge-test-push)    rebase_merge_test_push ;;
+    --rebase-merge-test-push-promote) rebase_merge_test_push_promote ;;
     --quick-integration)         quick_integration ;;
     "")                          rebase_all ;;
-    *) echo "Usage: $0 [--validate-manifest | --validate-style | --validate-local-gate | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --validate-repair-candidate | --push-changed | --push-integrating | --promote-integrated | --sync-gist | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
+    *) echo "Usage: $0 [--validate-manifest | --validate-style | --validate-local-gate | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --validate-repair-candidate | --push-changed | --push-integrating | --promote-integrated | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
 esac
