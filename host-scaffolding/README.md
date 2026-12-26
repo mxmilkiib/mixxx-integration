@@ -41,7 +41,7 @@ Direct environment variables take precedence over `~/.config/mixxx-integration/c
 - `MIXXX_INTEGRATION_TMUX_SESSION` - tmux session name; defaults to `mixxx-integration`
 - `MIXXX_INTEGRATION_CI_REPO` - repository queried by CI watchers; defaults to `mxmilkiib/mixxx`
 
-The systemd units read `%h/.config/mixxx-integration/config.sh` with `EnvironmentFile=-`, so the file is optional.
+The systemd units read `%h/.config/mixxx-integration/config.sh` with `EnvironmentFile=-`, so the file is optional. `config.example.sh` in this directory is a commented skeleton documenting every supported variable; copy it into place and uncomment only what the host overrides.
 
 ## Service examples
 
