@@ -15,6 +15,7 @@
 #   ./mixxx-milkii-integration-update-branches.sh --run-tests             # serial exact-build tests
 #   ./mixxx-milkii-integration-update-branches.sh --remerge-integration   # transactional clean remerge
 #   ./mixxx-milkii-integration-update-branches.sh --remerge-integration --dry-run  # build candidate, do not install
+#   ./mixxx-milkii-integration-update-branches.sh --validate-repair-candidate  # verify narrow strict-CI repair delta
 #   ./mixxx-milkii-integration-update-branches.sh --push-changed          # push branches with changed patches
 #   ./mixxx-milkii-integration-update-branches.sh --push-integrating      # enforce local gate and trigger CI
 #   ./mixxx-milkii-integration-update-branches.sh --promote-integrated    # promote exact successful CI SHA
@@ -542,52 +543,73 @@ print(match.group(1))
 PY
 }
 
-clang_format_version_matches() {
-    local version_output="$1" required_version="$2"
-    [[ "$version_output" =~ clang-format\ version\ ([0-9]+\.[0-9]+\.[0-9]+) ]] && \
-        [[ "${BASH_REMATCH[1]}" == "$required_version" ]]
-}
+# Returns 0 when the pinned upstream clang-format hook makes no changes,
+# 1 when formatting changes are required, and 2 for operational errors.
+run_upstream_clang_format_check() {
+    local source_dir="$1" base="$2" head="$3" label="$4"
+    local base_sha head_sha temp_root="" temp_tree="" output rc result
 
-find_pinned_clang_format() {
-    local required_version="$1" candidate version_output
-    if [[ -n "${MIXXX_CLANG_FORMAT:-}" ]]; then
-        candidate="$MIXXX_CLANG_FORMAT"
-        if [[ -x "$candidate" ]]; then
-            version_output=$("$candidate" --version 2>/dev/null || true)
-            if clang_format_version_matches "$version_output" "$required_version"; then
-                printf '%s\n' "$candidate"
-                return 0
-            fi
-        fi
-        echo "ERROR: MIXXX_CLANG_FORMAT is not executable clang-format $required_version: $candidate" >&2
-        return 1
+    base_sha=$(env GIT_PAGER=cat git -C "$source_dir" rev-parse "$base^{commit}" 2>/dev/null) || {
+        echo "ERROR: cannot resolve style base $base for $label" >&2
+        return 2
+    }
+    head_sha=$(env GIT_PAGER=cat git -C "$source_dir" rev-parse "$head^{commit}" 2>/dev/null) || {
+        echo "ERROR: cannot resolve style head $head for $label" >&2
+        return 2
+    }
+    temp_root=$(mktemp -d /tmp/mixxx-style-check.XXXXXX) || {
+        echo "ERROR: cannot create temporary style-check directory" >&2
+        return 2
+    }
+    temp_tree="$temp_root/worktree"
+    output="$temp_root/pre-commit.out"
+
+    if ! env GIT_PAGER=cat git -C "$source_dir" worktree add --detach \
+            "$temp_tree" "$head_sha" >/dev/null 2>&1; then
+        echo "ERROR: cannot create temporary style-check worktree for $label" >&2
+        rm -rf -- "$temp_root"
+        return 2
     fi
-    for candidate in "$HOME"/.cache/pre-commit/*/py_env-python*/bin/clang-format; do
-        [[ -x "$candidate" ]] || continue
-        version_output=$("$candidate" --version 2>/dev/null || true)
-        if clang_format_version_matches "$version_output" "$required_version"; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-    echo "ERROR: clang-format $required_version was not found in the pre-commit environments." >&2
-    echo "ERROR: Run pre-commit once for the integration checkout, or set MIXXX_CLANG_FORMAT." >&2
-    return 1
+
+    if (
+        cd "$temp_tree" && \
+        pre-commit run clang-format --show-diff-on-failure --color=never \
+            --from-ref "$base_sha" --to-ref "$head_sha" </dev/null
+    ) > "$output" 2>&1; then
+        rc=0
+    else
+        rc=$?
+    fi
+
+    if [[ $rc -eq 0 ]]; then
+        result=0
+    elif grep -q 'files were modified by this hook' "$output"; then
+        result=1
+    else
+        result=2
+    fi
+    if [[ $result -ne 0 ]]; then
+        echo "upstream clang-format output for $label:" >&2
+        sed -n '1,100p' "$output" >&2
+    fi
+
+    env GIT_PAGER=cat git -C "$source_dir" worktree remove --force "$temp_tree" >/dev/null 2>&1 || true
+    rm -rf -- "$temp_root"
+    return "$result"
 }
 
 validate_style_all() {
     validate_manifest || return 1
-    command -v git-clang-format >/dev/null 2>&1 || {
-        status "ABORT validate_style_all: git-clang-format is required"
+    command -v pre-commit >/dev/null 2>&1 || {
+        status "ABORT validate_style_all: pre-commit is required"
         return 1
     }
-    local required_version clang_format_bin
+    local required_version
     required_version=$(clang_format_required_version) || return 1
-    clang_format_bin=$(find_pinned_clang_format "$required_version") || return 1
-    status "PHASE validate_style_all - clang-format $required_version"
+    status "PHASE validate_style_all - upstream pre-commit clang-format $required_version"
 
     local failed=() errors=()
-    local branch_name name base _rebase _test _integrate _gate dependency dir target merge_base style_diff style_rc
+    local branch_name name base _rebase _test _integrate _gate dependency dir target merge_base style_rc
     while IFS=$'\t' read -r branch_name name base _rebase _test _integrate _gate dependency _pr_head _external; do
         dir="$MIXXX_DEV/$name"
         target="$base"
@@ -597,20 +619,14 @@ validate_style_all() {
             continue
         fi
         set +e
-        style_diff=$(env GIT_PAGER=cat git -C "$dir" clang-format \
-            --binary "$clang_format_bin" --diff "$merge_base" HEAD -- "*.cpp" "*.h" 2>/dev/null)
+        run_upstream_clang_format_check "$dir" "$merge_base" HEAD "$name"
         style_rc=$?
         set -e
-        if [[ $style_rc -eq 0 ]]; then
-            continue
-        fi
-        if [[ $style_rc -eq 1 ]]; then
-            failed+=("$name")
-            printf '%s\n' "Style check failed for $name ($merge_base..HEAD):" >&2
-            printf '%s\n' "$style_diff" | head -30 >&2
-        else
-            errors+=("$name (git clang-format exited $style_rc)")
-        fi
+        case "$style_rc" in
+            0) ;;
+            1) failed+=("$name") ;;
+            *) errors+=("$name (upstream clang-format checker exited $style_rc)") ;;
+        esac
     done < <(manifest_query branch-records rebase)
 
     if [[ ${#errors[@]} -gt 0 ]]; then
@@ -619,11 +635,11 @@ validate_style_all() {
         return 1
     fi
     if [[ ${#failed[@]} -gt 0 ]]; then
-        status "ABORT validate_style_all: ${#failed[@]} branch(es) require clang-format"
+        status "ABORT validate_style_all: ${#failed[@]} branch(es) require upstream clang-format"
         printf '  - %s\n' "${failed[@]}"
         return 1
     fi
-    status "DONE validate_style_all: all rebased branches satisfy clang-format $required_version"
+    status "DONE validate_style_all: all rebased branches satisfy upstream clang-format $required_version"
 }
 
 negative_test_filter() {
@@ -782,8 +798,20 @@ remerge_integration() {
         return 1
     fi
 
-    status "PHASE remerge_integration — transactionally merging ${#INTEGRATION_BRANCHES[@]} branches"
-    if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" worktree add --detach "$temp_tree" upstream/main >/dev/null; then
+    local merge_start_ref="${MIXXX_INTEGRATION_REMERGE_BASE:-upstream/main}"
+    if [[ -n "${MIXXX_INTEGRATION_REMERGE_BASE:-}" && ! "$merge_start_ref" =~ ^[0-9a-f]{40}$ ]]; then
+        cleanup_remerge
+        status "ABORT remerge_integration: strict repair base must be a full commit SHA: $merge_start_ref"
+        return 1
+    fi
+    if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" cat-file -e "$merge_start_ref^{commit}" 2>/dev/null; then
+        cleanup_remerge
+        status "ABORT remerge_integration: merge base ref is not a commit: $merge_start_ref"
+        return 1
+    fi
+
+    status "PHASE remerge_integration — transactionally merging ${#INTEGRATION_BRANCHES[@]} branches from $merge_start_ref"
+    if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" worktree add --detach "$temp_tree" "$merge_start_ref" >/dev/null; then
         cleanup_remerge
         status "ABORT remerge_integration: failed to create temporary worktree"
         return 1
@@ -1212,6 +1240,73 @@ run_tests_serial() {
         "$MANIFEST_HASH" "$total_pass" > "$SENTINEL_FILE"
 }
 
+# ── mode: validate_repair_candidate ───────────────────────────────────────────
+# Validates the narrow tree delta and required branch commits for a strict-CI
+# repair candidate. This deliberately does not push and does not reuse the prior
+# exact-SHA authorization.
+
+validate_repair_candidate() {
+    validate_manifest || return 1
+    local previous="${MIXXX_REPAIR_PREVIOUS_INTEGRATION:-}"
+    local expected_csv="${MIXXX_REPAIR_EXPECTED_CHANGED:-}"
+    local required_csv="${MIXXX_REPAIR_REQUIRED_COMMITS:-}"
+    if [[ -z "$previous" ]]; then
+        status "ABORT validate_repair_candidate: set MIXXX_REPAIR_PREVIOUS_INTEGRATION"
+        return 1
+    fi
+    if [[ -z "${MIXXX_REPAIR_EXPECTED_CHANGED+x}" ]]; then
+        status "ABORT validate_repair_candidate: set MIXXX_REPAIR_EXPECTED_CHANGED explicitly, even if empty"
+        return 1
+    fi
+    if [[ ! "$previous" =~ ^[0-9a-f]{40}$ ]]; then
+        status "ABORT validate_repair_candidate: previous integration value must be a full commit SHA: $previous"
+        return 1
+    fi
+    if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" cat-file -e "$previous^{commit}" 2>/dev/null; then
+        status "ABORT validate_repair_candidate: previous integration SHA is not a commit: $previous"
+        return 1
+    fi
+
+    local candidate
+    candidate=$(env GIT_PAGER=cat git -C "$MIXXX_MAIN" rev-parse HEAD) || return 1
+    if [[ "$candidate" == "$previous" ]]; then
+        status "ABORT validate_repair_candidate: integration is still the unpromotable previous SHA $previous"
+        return 1
+    fi
+
+    local actual_csv expected_sorted
+    actual_csv=$(env GIT_PAGER=cat git -C "$MIXXX_MAIN" diff --name-only "$previous" "$candidate" | \
+        LC_ALL=C sort | paste -sd, -)
+    expected_sorted=$(printf '%s\n' "$expected_csv" | tr ',' '\n' | \
+        awk 'NF' | LC_ALL=C sort | paste -sd, -)
+    if [[ "$actual_csv" != "$expected_sorted" ]]; then
+        status "ABORT validate_repair_candidate: tree delta differs from approved repair scope"
+        status "  expected: ${expected_sorted:-<empty>}"
+        status "  actual:   ${actual_csv:-<empty>}"
+        return 1
+    fi
+    if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" diff --check "$previous" "$candidate" >/dev/null; then
+        status "ABORT validate_repair_candidate: repair diff has whitespace errors"
+        return 1
+    fi
+
+    if [[ -n "$required_csv" ]]; then
+        local required_commit
+        local -a required_commits=()
+        IFS=',' read -r -a required_commits <<< "$required_csv"
+        for required_commit in "${required_commits[@]}"; do
+            [[ -n "$required_commit" ]] || continue
+            if ! env GIT_PAGER=cat git -C "$MIXXX_MAIN" merge-base --is-ancestor \
+                    "$required_commit" "$candidate" 2>/dev/null; then
+                status "ABORT validate_repair_candidate: required repair commit is not an ancestor: $required_commit"
+                return 1
+            fi
+        done
+    fi
+
+    status "DONE validate_repair_candidate: $candidate matches the approved repair delta"
+}
+
 # ── mode: push_integration / push_integrating ─────────────────────────────────
 
 push_integration() {
@@ -1573,10 +1668,11 @@ case "${1:-}" in
     --push-changed)              push_changed_branches ;;
     --push-integrating)          push_integrating ;;
     --promote-integrated)        promote_integrated ;;
+    --validate-repair-candidate) validate_repair_candidate ;;
     --sync-gist)                 sync_gist ;;
     --rebase-merge-test-push)    rebase_merge_test_push; sync_gist || true ;;
     --rebase-merge-test-push-promote) rebase_merge_test_push_promote; sync_gist || true ;;
     --quick-integration)         quick_integration ;;
     "")                          rebase_all ;;
-    *) echo "Usage: $0 [--validate-manifest | --validate-style | --validate-local-gate | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --push-changed | --push-integrating | --promote-integrated | --sync-gist | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
+    *) echo "Usage: $0 [--validate-manifest | --validate-style | --validate-local-gate | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --validate-repair-candidate | --push-changed | --push-integrating | --promote-integrated | --sync-gist | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
 esac

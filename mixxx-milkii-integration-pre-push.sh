@@ -78,37 +78,59 @@ print(match.group(1))
 PY
 }
 
-clang_format_version_matches() {
-    local version_output="$1" required_version="$2"
-    [[ "$version_output" =~ clang-format\ version\ ([0-9]+\.[0-9]+\.[0-9]+) ]] && \
-        [[ "${BASH_REMATCH[1]}" == "$required_version" ]]
-}
+# Returns 0 when the pinned upstream clang-format hook makes no changes,
+# 1 when formatting changes are required, and 2 for operational errors.
+run_upstream_clang_format_check() {
+    local source_dir="$1" base="$2" head="$3" label="$4"
+    local base_sha head_sha temp_root="" temp_tree="" output rc result
 
-find_pinned_clang_format() {
-    local required_version="$1" candidate version_output
-    if [[ -n "${MIXXX_CLANG_FORMAT:-}" ]]; then
-        candidate="$MIXXX_CLANG_FORMAT"
-        if [[ -x "$candidate" ]]; then
-            version_output=$("$candidate" --version 2>/dev/null || true)
-            if clang_format_version_matches "$version_output" "$required_version"; then
-                printf '%s\n' "$candidate"
-                return 0
-            fi
-        fi
-        echo "ERROR: MIXXX_CLANG_FORMAT is not executable clang-format $required_version: $candidate" >&2
-        return 1
+    base_sha=$(env GIT_PAGER=cat git -C "$source_dir" rev-parse "$base^{commit}" 2>/dev/null) || {
+        echo "ERROR: cannot resolve style base $base for $label" >&2
+        return 2
+    }
+    head_sha=$(env GIT_PAGER=cat git -C "$source_dir" rev-parse "$head^{commit}" 2>/dev/null) || {
+        echo "ERROR: cannot resolve style head $head for $label" >&2
+        return 2
+    }
+    temp_root=$(mktemp -d /tmp/mixxx-style-check.XXXXXX) || {
+        echo "ERROR: cannot create temporary style-check directory" >&2
+        return 2
+    }
+    temp_tree="$temp_root/worktree"
+    output="$temp_root/pre-commit.out"
+
+    if ! env GIT_PAGER=cat git -C "$source_dir" worktree add --detach \
+            "$temp_tree" "$head_sha" >/dev/null 2>&1; then
+        echo "ERROR: cannot create temporary style-check worktree for $label" >&2
+        rm -rf -- "$temp_root"
+        return 2
     fi
-    for candidate in "$HOME"/.cache/pre-commit/*/py_env-python*/bin/clang-format; do
-        [[ -x "$candidate" ]] || continue
-        version_output=$("$candidate" --version 2>/dev/null || true)
-        if clang_format_version_matches "$version_output" "$required_version"; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-    echo "ERROR: clang-format $required_version was not found in the pre-commit environments." >&2
-    echo "ERROR: Run pre-commit once for this checkout, or set MIXXX_CLANG_FORMAT." >&2
-    return 1
+
+    if (
+        cd "$temp_tree" && \
+        pre-commit run clang-format --show-diff-on-failure --color=never \
+            --from-ref "$base_sha" --to-ref "$head_sha" </dev/null
+    ) > "$output" 2>&1; then
+        rc=0
+    else
+        rc=$?
+    fi
+
+    if [[ $rc -eq 0 ]]; then
+        result=0
+    elif grep -q 'files were modified by this hook' "$output"; then
+        result=1
+    else
+        result=2
+    fi
+    if [[ $result -ne 0 ]]; then
+        echo "upstream clang-format output for $label:" >&2
+        sed -n '1,100p' "$output" >&2
+    fi
+
+    env GIT_PAGER=cat git -C "$source_dir" worktree remove --force "$temp_tree" >/dev/null 2>&1 || true
+    rm -rf -- "$temp_root"
+    return "$result"
 }
 
 is_dirty_tree() {
@@ -211,21 +233,26 @@ for update in "${UPDATES[@]}"; do
             format_base=$(git merge-base "$local_oid" "$declared_base")
         fi
     fi
+    # Infrastructure and privacy checks inspect only local commits above the
+    # declared base, not upstream commits in the old→new range. The privacy
+    # check intentionally applies to promotion refs as well as feature refs.
+    infra_base=$(git merge-base "$local_oid" "$declared_base")
+    if env GIT_PAGER=cat git log --format='%ae%n%ce' \
+            "${infra_base}..${local_oid}" 2>/dev/null | grep -Fxq "$PRIVATE_COMMIT_EMAIL"; then
+        echo "ERROR: commits in ${infra_base}..${local_oid} use the private commit email $PRIVATE_COMMIT_EMAIL; rewrite to the GitHub noreply identity before pushing."
+        exit 1
+    fi
     case "$remote_ref" in
         refs/heads/integration|refs/heads/integrating|refs/heads/integrated)
             # Promotion branches carry merge commits from multiple feature
             # branches; each branch was already format-checked individually.
-            # git clang-format cannot traverse merge-commit ranges, and the
+            # Per-file formatting cannot traverse merge-commit ranges, and the
             # infrastructure file check is also skipped for these refs.
             continue
             ;;
     esac
     format_bases+=("$format_base")
     format_heads+=("$local_oid")
-    # Infrastructure file check: only check local commits above the declared
-    # base, not upstream commits in the old→new range. Upstream commits that
-    # touch develop.yml etc. are fine — they are not our integration changes.
-    infra_base=$(git merge-base "$local_oid" "$declared_base")
     for file in "${PROTECTED_FILES[@]}"; do
         if env GIT_PAGER=cat git log --diff-filter=ACDMR --name-only --pretty=format: \
                 "${infra_base}..${local_oid}" -- "$file" | grep -q .; then
@@ -233,36 +260,29 @@ for update in "${UPDATES[@]}"; do
             exit 1
         fi
     done
-    if env GIT_PAGER=cat git log --format='%ae%n%ce' \
-            "${infra_base}..${local_oid}" 2>/dev/null | grep -Fxq "$PRIVATE_COMMIT_EMAIL"; then
-        echo "ERROR: commits in ${infra_base}..${local_oid} use the private commit email $PRIVATE_COMMIT_EMAIL; rewrite to the GitHub noreply identity before pushing."
-        exit 1
-    fi
 done
 
 $has_non_delete || exit 0
 
-echo "Running clang-format style checks for every pushed range..."
-if ! command -v git-clang-format >/dev/null 2>&1; then
-    echo "ERROR: git-clang-format is required before pushing."
+echo "Running upstream clang-format style checks for every pushed range..."
+if ! command -v pre-commit >/dev/null 2>&1; then
+    echo "ERROR: pre-commit is required before pushing."
     exit 1
 fi
 required_clang_format_version=$(clang_format_required_version) || exit 1
-clang_format_bin=$(find_pinned_clang_format "$required_clang_format_version") || exit 1
-echo "Using clang-format $required_clang_format_version: $clang_format_bin"
+echo "Using upstream pre-commit clang-format $required_clang_format_version"
 for index in "${!format_heads[@]}"; do
     set +e
-    style_diff=$(env GIT_PAGER=cat git clang-format --binary "$clang_format_bin" \
-            --diff "${format_bases[$index]}" "${format_heads[$index]}" -- "*.cpp" "*.h" 2>/dev/null)
+    run_upstream_clang_format_check "$REPO_ROOT" "${format_bases[$index]}" \
+            "${format_heads[$index]}" "${format_bases[$index]}..${format_heads[$index]}"
     style_rc=$?
     set -e
     if [[ $style_rc -eq 1 ]]; then
         echo "Style check failed for ${format_bases[$index]}..${format_heads[$index]}."
-        printf '%s\n' "$style_diff" | head -30
         exit 1
     fi
     if [[ $style_rc -ne 0 ]]; then
-        echo "ERROR: git clang-format could not inspect ${format_bases[$index]}..${format_heads[$index]} (exit $style_rc)."
+        echo "ERROR: upstream clang-format could not inspect ${format_bases[$index]}..${format_heads[$index]} (exit $style_rc)."
         exit 1
     fi
 done
