@@ -18,8 +18,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  classify:
+    name: Classify source CI result
+    runs-on: ubuntu-latest
+    env:
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+    steps:
+      - name: "Record non-promotable source CI"
+        if: ${{ github.event.workflow_run.conclusion != 'success' }}
+        run: |
+          printf '::warning::Source CI concluded %s; auto-promotion is not applicable for %s\n' "$RUN_CONCLUSION" "$RUN_SHA"
+
+      - name: "Record promotable source CI"
+        if: ${{ github.event.workflow_run.conclusion == 'success' }}
+        run: |
+          printf 'Source CI succeeded for %s; promotion evaluation will run\n' "$RUN_SHA"
+
   promote:
     name: Promote the exact CI-tested SHA
+    needs: classify
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: "Check out the tested integration configuration"
