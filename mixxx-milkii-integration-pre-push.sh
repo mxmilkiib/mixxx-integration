@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pre-push hook logic for mxmilkiib/mixxx.
 # The actual .git/hooks/pre-push delegates to this versioned script.
-# Process repository: https://github.com/mxmilkiib/mixxx-integration-rework
+# Process repository: https://github.com/mxmilkiib/mixxx-integration
 
 set -euo pipefail
 

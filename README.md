@@ -1,8 +1,8 @@
-# Mixxx integration rework snapshot
+# Mixxx integration process
 
-> AI-generated snapshot documentation starts here.
+> AI-generated documentation starts here.
 
-This private repository preserves the machine-independent Mixxx integration-process rework as a small reviewable snapshot, together with optional host execution scaffolding. It is not a Mixxx source mirror and does not contain feature-branch content.
+This repository is the canonical publication home of the machine-independent Mixxx integration process, superseding the retired first-generation process gist, together with optional host execution scaffolding. It began as a private review snapshot of the integration-process rework. It is not a Mixxx source mirror and does not contain feature-branch content.
 
 The root commit snapshots the integration-process files exactly as promoted in `mxmilkiib/mixxx` at `b8e45eb0c5d0146e717c1f9cf9cb153e0b03c1fa`. Commits through `431096f6eed86dfe14fd793a3e1a2e025c1eb764` reconstruct logical development stages from timestamped working backups; in that lineage, the seven core process files end byte-identically with the current scratch rework state. Later commits add optional host scaffolding without modifying those core files.
 
@@ -28,4 +28,4 @@ The root commit snapshots the integration-process files exactly as promoted in `
 
 The intermediate reconstructed commits are logical process snapshots, not independently validated release points. The core process files in the final tree are the authoritative snapshot of the integration-process rework; `host-scaffolding/` is optional operational material outside the integration manifest. This repository is the canonical publication home of the process, superseding the retired first-generation process gist at <https://gist.github.com/mxmilkiib/5fb35c401736efed47ad7d78268c80b6>, which remains frozen as a historical archive. Deploying this rework into the live `integration` branch remains a separate infrastructure cycle requiring explicit validation and authorization.
 
-> AI-generated snapshot documentation ends here.
+> AI-generated documentation ends here.

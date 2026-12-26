@@ -2,7 +2,7 @@
 
 # Mixxx GDB runner with datetime logging
 # Usage: mixxx-milkii-integration-gdb-run.sh [additional Mixxx arguments]
-# Process repository: https://github.com/mxmilkiib/mixxx-integration-rework
+# Process repository: https://github.com/mxmilkiib/mixxx-integration
 
 set -euo pipefail
 
