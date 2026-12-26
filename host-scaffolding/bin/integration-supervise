@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCAFFOLD_ROOT="$(cd -- "$BIN_DIR/.." && pwd)"
+# shellcheck disable=SC1091
+source "$SCAFFOLD_ROOT/libexec/mixxx-integration-environment.sh"
+
+job="${1:-}"
+if [[ -z "$job" ]]; then
+    printf 'usage: %s <job-name> [supervisor-args...]\n' "$0" >&2
+    exit 2
+fi
+case "$job" in
+    *..*|*/*|*[!A-Za-z0-9._-]*)
+        printf 'error: unsafe integration job name: %s\n' "$job" >&2
+        exit 2
+        ;;
+esac
+
+supervise="$MIXXX_INTEGRATION_STATE_DIR/$job/supervise.sh"
+if [[ ! -x "$supervise" ]]; then
+    printf 'error: integration supervisor is not executable: %s\n' "$supervise" >&2
+    exit 1
+fi
+
+exec "$supervise" "${@:2}"

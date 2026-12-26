@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -u
+
+BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCAFFOLD_ROOT="$(cd -- "$BIN_DIR/.." && pwd)"
+# shellcheck disable=SC1091
+source "$SCAFFOLD_ROOT/libexec/mixxx-integration-environment.sh"
+
+run_id="${1:-}"
+if [[ -z "$run_id" ]]; then
+    printf 'usage: %s <workflow-run-id> [owner/repo]\n' "$0" >&2
+    exit 2
+fi
+case "$run_id" in
+    *..*|*/*|*[!A-Za-z0-9._-]*)
+        printf 'error: unsafe workflow run id: %s\n' "$run_id" >&2
+        exit 2
+        ;;
+esac
+
+repo="${2:-$MIXXX_INTEGRATION_CI_REPO}"
+log="$MIXXX_INTEGRATION_STATE_DIR/integration-ci-watch-$run_id.log"
+mkdir -p "$MIXXX_INTEGRATION_STATE_DIR"
+
+while true; do
+    ts=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    line=$(gh run view "$run_id" --repo "$repo" --json status,conclusion \
+        --jq '[.status, (.conclusion // "")] | join("/")' 2>&1) || line="query-error"
+    printf '%s %s\n' "$ts" "$line" >> "$log"
+    case "$line" in
+        completed/*) exit 0 ;;
+    esac
+    sleep 60
+done
