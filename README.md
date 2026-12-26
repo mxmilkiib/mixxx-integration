@@ -15,7 +15,7 @@ The root commit snapshots the integration-process files exactly as promoted in `
 - `mixxx-milkii-integration-gdb-run.sh`
 - `.github/workflows/mixxx-milkii-integration-auto-promote.yml`
 - `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`
-- `host-scaffolding/` - optional machine-independent systemd and tmux-dashboard scaffolding, explicitly outside the integration manifest and process gist
+- `host-scaffolding/` - optional machine-independent systemd and tmux-dashboard scaffolding, explicitly outside the integration manifest and core process files
 
 ## Excluded
 
@@ -26,6 +26,6 @@ The root commit snapshots the integration-process files exactly as promoted in `
 
 ## Interpretation
 
-The intermediate reconstructed commits are logical process snapshots, not independently validated release points. The core process files in the final tree are the authoritative snapshot of the integration-process rework; `host-scaffolding/` is optional operational material outside the integration manifest. Deploying this rework into the live `integration` branch or process gist remains a separate infrastructure cycle requiring explicit validation and authorization.
+The intermediate reconstructed commits are logical process snapshots, not independently validated release points. The core process files in the final tree are the authoritative snapshot of the integration-process rework; `host-scaffolding/` is optional operational material outside the integration manifest. This repository is the canonical publication home of the process, superseding the retired first-generation process gist at <https://gist.github.com/mxmilkiib/5fb35c401736efed47ad7d78268c80b6>, which remains frozen as a historical archive. Deploying this rework into the live `integration` branch remains a separate infrastructure cycle requiring explicit validation and authorization.
 
 > AI-generated snapshot documentation ends here.

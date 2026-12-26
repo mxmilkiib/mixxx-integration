@@ -2,7 +2,7 @@
 
 > AI-generated scaffolding documentation starts here.
 
-This directory contains machine-independent operational scaffolding for running the integration pipeline under a host supervisor. It is deliberately outside the authoritative integration manifest: these files are not required by the universal process, are not `infrastructure_files`, and must not be added to the process gist merely because they exist here.
+This directory contains machine-independent operational scaffolding for running the integration pipeline under a host supervisor. It is deliberately outside the authoritative integration manifest: these files are not required by the universal process, are not `infrastructure_files`, and are optional operational material rather than core process files.
 
 The templates remove workstation-specific assumptions such as a particular external-media mount, filesystem UUID, incident-specific repair names, fixed CI run IDs, and absolute home-directory paths. Host-specific values are supplied through environment variables or `~/.config/mixxx-integration/config.sh`.
 
