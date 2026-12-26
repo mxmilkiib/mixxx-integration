@@ -3,7 +3,7 @@
 # Mixxx Integration Branch Helper
 # Manages worktree rebases, test binary rebuilds, test runs, and branch pushes.
 # MUST be committed to the integration branch — see INTEGRATION.md.
-# Gist: https://gist.github.com/mxmilkiib/5fb35c401736efed47ad7d78268c80b6
+# Process repository: https://github.com/mxmilkiib/mixxx-integration-rework
 #
 # Usage:
 #   ./mixxx-milkii-integration-update-branches.sh --validate-manifest
