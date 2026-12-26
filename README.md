@@ -2,9 +2,9 @@
 
 > AI-generated snapshot documentation starts here.
 
-This private repository preserves the machine-independent Mixxx integration-process rework as a small reviewable snapshot. It is not a Mixxx source mirror and does not contain feature-branch content.
+This private repository preserves the machine-independent Mixxx integration-process rework as a small reviewable snapshot, together with optional host execution scaffolding. It is not a Mixxx source mirror and does not contain feature-branch content.
 
-The root commit snapshots the integration-process files exactly as promoted in `mxmilkiib/mixxx` at `b8e45eb0c5d0146e717c1f9cf9cb153e0b03c1fa`. Subsequent commits reconstruct logical development stages from timestamped working backups, ending byte-identically with the current scratch rework state.
+The root commit snapshots the integration-process files exactly as promoted in `mxmilkiib/mixxx` at `b8e45eb0c5d0146e717c1f9cf9cb153e0b03c1fa`. Commits through `431096f6eed86dfe14fd793a3e1a2e025c1eb764` reconstruct logical development stages from timestamped working backups; in that lineage, the seven core process files end byte-identically with the current scratch rework state. Later commits add optional host scaffolding without modifying those core files.
 
 ## Included
 
@@ -15,16 +15,17 @@ The root commit snapshots the integration-process files exactly as promoted in `
 - `mixxx-milkii-integration-gdb-run.sh`
 - `.github/workflows/mixxx-milkii-integration-auto-promote.yml`
 - `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`
+- `host-scaffolding/` - optional machine-independent systemd and tmux-dashboard scaffolding, explicitly outside the integration manifest and process gist
 
 ## Excluded
 
 - The full Mixxx source tree and feature-branch content
 - Machine execution profiles such as `~/.config/mixxx-integration/config.sh`
-- systemd units, tmux dashboards, CI watchers, migration helpers, and incident-repair tooling
+- Host-specific systemd unit instances, the current workstation's dashboard implementation, fixed-run CI watchers, migration helpers, and incident-repair tooling
 - Timestamped backup artifacts and transient validation state
 
 ## Interpretation
 
-The intermediate commits are reconstructed logical process snapshots, not independently validated release points. The final tree is the authoritative snapshot content. Deploying this rework into the live `integration` branch or process gist remains a separate infrastructure cycle requiring explicit validation and authorization.
+The intermediate reconstructed commits are logical process snapshots, not independently validated release points. The core process files in the final tree are the authoritative snapshot of the integration-process rework; `host-scaffolding/` is optional operational material outside the integration manifest. Deploying this rework into the live `integration` branch or process gist remains a separate infrastructure cycle requiring explicit validation and authorization.
 
 > AI-generated snapshot documentation ends here.
