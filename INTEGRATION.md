@@ -9,7 +9,7 @@
 - **Purpose**: this living document is a prompt file that includes the rules and procedures, plus state, for an AI skill to manage multiple feature and bugfix branches for the testing and development of Mixxx, as well as a combined/integrated PR test build for dog-fooding changes
   - a script rebases all branches, builds test binaries, and runs the test suite.
   - **Last updated**: The "Last updated" date at the top of this file MUST be updated whenever this file is edited. It MUST remain as only a date.
-  - **Gist sync**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-push-changed-throttled.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be updated and synced to the Gist as the workflow evolves.
+  - **Gist sync**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-push-changed-throttled.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be updated and synced to the Gist as the workflow evolves. Machine execution profiles, systemd units, dashboards, CI watchers, storage migration helpers, and incident-specific repair or rollout scripts MUST NOT be added to this gist merely because they exist on the current host.
 
     ```bash
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename INTEGRATION.md INTEGRATION.md
@@ -38,6 +38,35 @@
   - build test branches with debug symbols enabled
   - skip build tests if iteratively testing for one specific issue, and try running the build for a while for user testing
   - if Wayland, prefix test build paths presented to the user with "QT_QPA_PLATFORM=xcb"
+
+## Process Layers
+
+The integration process MUST separate machine-independent semantics from the host that happens to execute them. The normative process MUST NOT require Milkii's current workstation, a particular external mount, filesystem UUID, filesystem type, systemd, tmux, a dashboard, or incident-specific repair tooling. Those are execution details, not integration invariants.
+
+| Layer | Scope | Publication rule |
+| --- | --- | --- |
+| Universal process specification | Branch tiers, manifest semantics, dependency-ordered rebasing, transactional remerge, exact build/test sentinels, style and privacy gates, strict CI promotion, and exact-SHA authorization | Committed on `integration` and synced to the process gist |
+| Integration instance state | This fork's branch inventory, bases, dependencies, merge order, test exclusions, order-sensitive tests, workflow identities, and source pins | Embedded in the authoritative manifest in this machine-independent document |
+| Machine execution profile | Host-local build/state placement, optional external-storage validation, resource policy, service supervision, and reboot behaviour | User-local configuration only; MUST NOT be committed or published as universal process |
+| Incident and operator tooling | Dashboards, CI watchers, storage migration, temporary sentinel hooks, one-off repair supervisors, and troubleshooting helpers | Local runbooks or state only; MUST NOT be added to `infrastructure_files` merely because the current host uses them |
+
+`infrastructure_files` is not a dumping ground for every useful script. A file belongs there only when its absence from the integration candidate would break the universal pipeline, publication enforcement, exact CI automation, or declared downstream packaging automation. Convenience, observation, migration, and incident-repair files stay outside that list even when they are operationally important on one machine.
+
+| File or file class | Process class | Reason |
+| --- | --- | --- |
+| `mixxx-milkii-integration-update-branches.sh` | Universal core script | Implements manifest validation, rebasing, remerge, exact build/test validation, local gating, CI polling, and promotion |
+| `mixxx-milkii-integration-pre-push.sh` | Universal core script | Enforcement boundary for protected files, formatting, privacy, exact validation, and tests before publication |
+| `mixxx-milkii-integration-push-changed-throttled.sh` | Universal core script | Implements CI-conscious exact-commit branch publication with persistent throttling and explicit authorization |
+| `.github/workflows/mixxx-milkii-integration-auto-promote.yml` | Universal automation | Implements exact-SHA promotion after strict CI success |
+| `.github/workflows/mixxx-milkii-integration-manjaro-release.yml` | Universal optional downstream automation | Implements declared package publication for promoted `integrated` commits; not required for local branch validation |
+| `.github/workflows/develop.yml` and `.github/workflows/pre-commit.yml` | Upstream project automation carried in the candidate | Define strict upstream CI behaviour; they are protected infrastructure files but are not host-specific integration helpers |
+| `mixxx-milkii-integration-gdb-run.sh` | Universal optional diagnostic helper | Machine-independent debugging convenience; useful but not required for the integration pipeline |
+| `~/.config/mixxx-integration/config.sh` or environment variables | Machine execution profile | Supplies host-local cache, log, status, build-root, and optional external-storage settings |
+| systemd user units, tmux dashboard scripts, CI watcher scripts | Machine operations tooling | Supervise or display the process on one host; they do not define integration semantics |
+| storage bootstrap/migration scripts | Machine migration tooling | Move this host's builds and state to a selected storage layout; not part of normal integration |
+| temporary sentinel-aware hooks, isolated-test drivers, repair supervisors, narrow-delta validators | Incident or rollout tooling | Validate a specific migration or repair episode; retire or keep locally after the episode rather than publishing as universal process |
+
+The universal scripts MUST run without external storage. A host MAY opt into stricter external-storage validation through its machine execution profile. Incident tooling MAY hard-code incident-specific paths only when it is explicitly local and is not represented as part of the universal process.
 
 ## Authoritative Integration Manifest
 
@@ -157,14 +186,16 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 > AI-generated section ends. The manifest is subject to human review.
 
 ## Rules 
-- **Dual dir**: all source trees share the SAME `.git` database rooted at `~/src/mixxx/.git`.
+- **Dual dir**: all source trees share the SAME `.git` database. In this instance that database is rooted at `~/src/mixxx/.git`. The exact root paths are instance-specific, but the shared database and sibling-worktree relationships are process invariants because the scripts locate managed trees relative to the integration worktree.
   - `~/src/mixxx/` — checked out on `main`; synced with `mixxxdj/mixxx` main for testing upstream
   - `~/src/mixxx-dev/integration/` — checked out on `integration`; all `[x]`-marked branches merged here; script and helper files live here; this is where `./mixxx-milkii-integration-update-branches.sh` is run from;
   - `~/src/mixxx-dev/<branch>/` — individual feature/bugfix Git worktrees
   - Registered worktrees are not separate clones — `git log`, `git branch -a`, etc. show all branches from any path.
   - **Stability**: This dual setup SHOULD provide consistency for a stable bleeding-edge build without interference from local development.
-  - **External build artifacts**: Generated integration artifacts MUST live on the canonical `MIXXXBUILD` btrfs filesystem. A managed worktree's `build` entry MUST be a symlink to `/run/media/milkii/MIXXXBUILD/active/mixxx-dev/<worktree>/build`; a real local build directory is a blocking migration problem, not a valid fallback. The integration cache, test log directory, and live status file are likewise symlinks into `MIXXXBUILD/active/state`. The integration script verifies the mount path, btrfs filesystem type, and UUID `e92630d1-ee2a-4423-a316-9e0947cdaa33` before using these paths.
-  - **Relocated-build source links**: Qt-generated files can contain source-relative includes. Each external `active/mixxx-dev/<worktree>/src` symlink MUST point back to the logical worktree's `src` directory so those relative includes keep resolving when Ninja runs through the physical external path. The integration script and pre-push hook maintain this link; it is build plumbing, not source content.
+  - **Build artifact placement**: The universal process requires only one writable persistent build directory per managed worktree. That directory MAY be an ordinary local directory or a symlink. Build artifacts, exact sentinels, logs, and status state MUST be writable and persistent for the duration of validation, but their physical location is a machine-profile concern rather than an integration invariant.
+  - **Optional external-storage profile**: When `MIXXX_INTEGRATION_EXTERNAL_MOUNT` is set, the integration scripts enforce that host's stricter layout: managed `build` entries are symlinks below the configured external build root, while cache, test-log, and status paths are exact symlinks into the configured external state root. `MIXXX_INTEGRATION_EXTERNAL_UUID` and `MIXXX_INTEGRATION_EXTERNAL_FSTYPE` are optional host-specific constraints. A real local build directory is invalid only while such a strict external profile is active; it is a valid universal-process layout otherwise.
+  - **Relocated-build source links**: When an external or otherwise relocated build layout is active, Qt-generated files can contain source-relative includes. Each relocated `<build-parent>/src` symlink MUST point back to the logical worktree's `src` directory so those relative includes keep resolving when Ninja runs through the physical build path. The integration script and pre-push hook maintain this link; it is build plumbing, not source content.
+  - **Machine execution profile**: Host-local defaults MAY be supplied by `$MIXXX_INTEGRATION_CONFIG`, defaulting to `~/.config/mixxx-integration/config.sh`, or by direct environment variables; direct environment variables take precedence over the file. Supported path variables are `MIXXX_INTEGRATION_CACHE_DIR`, `MIXXX_INTEGRATION_TEST_LOG_DIR`, `MIXXX_INTEGRATION_STATUS_FILE`, `MIXXX_INTEGRATION_EXTERNAL_MOUNT`, `MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT`, and `MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT`; optional validation variables are `MIXXX_INTEGRATION_EXTERNAL_UUID` and `MIXXX_INTEGRATION_EXTERNAL_FSTYPE`. This file is machine-local state and MUST NOT be committed to `integration`, added to `infrastructure_files`, or synced to the process gist.
 - **Main sync**: The project repo MUST maintain a `main` branch that is synced with `mixxxdj/mixxx` main. `origin/main` MUST be kept as a fast-forward mirror of `upstream/main` — run `git push --no-verify origin main` after every `git fetch upstream && git merge upstream/main` on `main`.
   - **Main read-only**: The `main` branch MUST NOT receive any local commits — not INTEGRATION.md updates, not patches, nothing. All commits go on `integration` or a worktree branch. Any stray commits on `main` MUST be removed by force-pushing the clean `upstream/main` tip.
   - **Dev location**: All individual branch development SHOULD be done using the `mixxx-dev` worktree directory
@@ -262,13 +293,15 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 
   ```bash
   #!/bin/bash
-  # Thin delegate — logic lives in mixxx-milkii-integration-pre-push.sh (committed on
-  # the integration branch). Falls back to the integration worktree copy when
+  # Thin delegate - logic lives in mixxx-milkii-integration-pre-push.sh (committed on
+  # the integration branch). Falls back to the registered integration worktree copy when
   # pushing from a branch that does not carry the script (e.g. integrated/main).
   HOOK_SCRIPT="$(git rev-parse --show-toplevel)/mixxx-milkii-integration-pre-push.sh"
   if [[ ! -x "$HOOK_SCRIPT" ]]; then
-      HOOK_SCRIPT="${HOME}/src/mixxx-dev/integration/mixxx-milkii-integration-pre-push.sh"
+      INTEGRATION_WORKTREE=$(git worktree list --porcelain | awk '/^worktree / { wt=substr($0,10) } /^branch refs\/heads\/integration$/ { print wt; exit }')
+      [[ -n "$INTEGRATION_WORKTREE" ]] && HOOK_SCRIPT="$INTEGRATION_WORKTREE/mixxx-milkii-integration-pre-push.sh"
   fi
+  [[ -x "$HOOK_SCRIPT" ]] || { echo "ERROR: integration pre-push script not found" >&2; exit 1; }
   exec "$HOOK_SCRIPT" "$@"
   ```
 
@@ -309,7 +342,7 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - After `build_all_tests` (and before the serial test phase), the pipeline always builds the main `mixxx` executable for the integration worktree so a smoke-test binary at `~/src/mixxx-dev/integration/build/mixxx` is current even when tests abort the pipeline. Refresh it on demand with `--build-integration`.
   - **Quick integration**: When one only needs **a runnable integration binary without local tests or remote operations**, run `--quick-integration` instead of the full Stage 7. It rebases all branches, transactionally remerges, and builds both `mixxx-test` and `mixxx` for the integration tree only, skipping per-branch builds, local tests, pushes, CI, and promotion. Use this for fast iteration between full pipeline runs.
   - **Personal-only backup**: Committed personal-only branches SHOULD be pushed to `origin` for off-machine backup. Pushing a branch ref cannot back up uncommitted working-tree changes.
-  - **Monitoring progress**: `mixxx-milkii-integration-update-branches.sh --rebase-merge-test-push` (or `--rebase-merge-test-push-promote`) writes timestamped phase/branch updates to `STATUS_FILE=/tmp/mixxx-integration-status`. In a second terminal: `tail -f /tmp/mixxx-integration-status`. Individual test suite logs: `tail -f /tmp/mixxx-test-logs/<worktree>.log`. During test runs, a heartbeat prints test count every 30 s to the main terminal so it never appears frozen. During CI polling (`--promote-integrated` or `--rebase-merge-test-push-promote`), the exact run ID, status, conclusion, SHA, and elapsed time are reported; use `gh run view <id> --repo mxmilkiib/mixxx` for per-job detail.
+  - **Monitoring progress**: `mixxx-milkii-integration-update-branches.sh --rebase-merge-test-push` (or `--rebase-merge-test-push-promote`) writes timestamped phase/branch updates to the configured status file, defaulting to `/tmp/mixxx-integration-status`. In a second terminal, tail that configured path. Individual test suite logs are written below the configured test-log directory, defaulting to `/tmp/mixxx-test-logs/<worktree>.log`. These are machine-profile paths rather than integration invariants. During test runs, a heartbeat prints test count every 30 s to the main terminal so it never appears frozen. During CI polling (`--promote-integrated` or `--rebase-merge-test-push-promote`), the exact run ID, status, conclusion, SHA, and elapsed time are reported; use `gh run view <id> --repo mxmilkiib/mixxx` for per-job detail.
 - **Stage 8 — CI-conscious feature-branch pushing**:
   - feature branch force-pushes to `origin` trigger full CI matrix on `mixxxdj/mixxx`.
   - a pure rebase (same patch, different base) has zero CI value — it wastes shared runner time and annoys reviewers who monitor PR activity.
@@ -374,7 +407,7 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - **Build parallelism**: NEVER launch multiple full worktree builds simultaneously — 5 × `-j$(nproc)` on a 32-core machine means 150 competing jobs and effectively no progress. Worktree builds MUST be run serially using `-j$(nproc --ignore=2)`. With ccache + CCACHE_BASEDIR correctly set, each subsequent build is mostly cache hits making serial runs fast.
   - **Killing builds**: `pkill -f cmake` only kills the cmake wrapper — ninja/make/cc1plus children survive and saturate the CPU. To kill a full build tree: `ps aux | grep -E 'cc1plus|ninja|/usr/bin/make' | grep -v grep | awk '{print $2}' | xargs -r kill -9`. In the script, Ctrl-C triggers a `kill 0` trap that kills the whole process group cleanly.
   - **ccache**: All worktree builds MUST be configured with `-DCCACHE_SUPPORT=ON`. Cache size SHOULD be 15 GB or more. To enable on an existing build: `cmake -DCCACHE_SUPPORT=ON <worktree>/build` (in-place reconfigure).
-    - **Cross-worktree sharing requires `CCACHE_BASEDIR`**: worktrees are at different paths, so preprocessor `#line` markers embed different absolute paths in the hash. Setting `CCACHE_BASEDIR=<worktree-root>` at build time strips that prefix, making paths relative — identical upstream files then produce the same hash across worktrees. This is set automatically by `mixxx-milkii-integration-update-branches.sh`; manual builds MUST also set it: `CCACHE_BASEDIR=~/src/mixxx-dev/<name> cmake --build ...`.
+    - **Cross-worktree sharing requires `CCACHE_BASEDIR`**: worktrees are at different paths, so preprocessor `#line` markers embed different absolute paths in the hash. Setting `CCACHE_BASEDIR=<worktree-root>` at build time strips that prefix, making paths relative — identical upstream files then produce the same hash across worktrees. This is set automatically by `mixxx-milkii-integration-update-branches.sh`; manual builds MUST also set it: `CCACHE_BASEDIR=<worktree-root> cmake --build ...`.
     - `hash_dir = false` in `~/.config/ccache/ccache.conf` prevents the build directory path from entering the hash (complementary to CCACHE_BASEDIR). Both settings are REQUIRED for robust cross-worktree sharing.
 - **Manifest selection**: `rebase`, `test`, `integrate`, and `gate` are independent manifest booleans. This replaces `SKIP_BRANCHES` and filesystem-discovery policy. A dirty or intentionally dormant WIP can remain documented with `rebase: false` and `test: false` without silently entering a gate.
 - **Exact build and test completeness**:

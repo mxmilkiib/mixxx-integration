@@ -10,10 +10,38 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MIXXX_MAIN="$SCRIPT_DIR"
 MIXXX_DEV="$(dirname "$MIXXX_MAIN")"
 INTEGRATION_DOC="$MIXXX_MAIN/INTEGRATION.md"
-CACHE_DIR="$HOME/.cache/mixxx-integration"
-EXTERNAL_MOUNT="${MIXXX_INTEGRATION_EXTERNAL_MOUNT:-/run/media/milkii/MIXXXBUILD}"
-EXTERNAL_UUID="${MIXXX_INTEGRATION_EXTERNAL_UUID:-e92630d1-ee2a-4423-a316-9e0947cdaa33}"
-EXTERNAL_STATE_ROOT="$EXTERNAL_MOUNT/active/state"
+INTEGRATION_CONFIG="${MIXXX_INTEGRATION_CONFIG:-$HOME/.config/mixxx-integration/config.sh}"
+INTEGRATION_CONFIG_VARIABLES=(
+    MIXXX_INTEGRATION_CACHE_DIR
+    MIXXX_INTEGRATION_EXTERNAL_MOUNT
+    MIXXX_INTEGRATION_EXTERNAL_UUID
+    MIXXX_INTEGRATION_EXTERNAL_FSTYPE
+    MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT
+    MIXXX_INTEGRATION_PUSH_STATE_DIR
+    MIXXX_INTEGRATION_PUSH_INTERVAL_SECONDS
+)
+declare -A INTEGRATION_ENV_OVERRIDES=()
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ -v "$config_var" ]]; then
+        INTEGRATION_ENV_OVERRIDES["$config_var"]="${!config_var}"
+    fi
+done
+if [[ -f "$INTEGRATION_CONFIG" ]]; then
+    source "$INTEGRATION_CONFIG"
+fi
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ ${INTEGRATION_ENV_OVERRIDES[$config_var]+set} == set ]]; then
+        printf -v "$config_var" '%s' "${INTEGRATION_ENV_OVERRIDES[$config_var]}"
+    fi
+done
+CACHE_DIR="${MIXXX_INTEGRATION_CACHE_DIR:-$HOME/.cache/mixxx-integration}"
+EXTERNAL_MOUNT="${MIXXX_INTEGRATION_EXTERNAL_MOUNT:-}"
+EXTERNAL_UUID="${MIXXX_INTEGRATION_EXTERNAL_UUID:-}"
+EXTERNAL_FSTYPE="${MIXXX_INTEGRATION_EXTERNAL_FSTYPE:-}"
+EXTERNAL_STATE_ROOT="${MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT:-}"
+if [[ -n "$EXTERNAL_MOUNT" ]]; then
+    EXTERNAL_STATE_ROOT="${EXTERNAL_STATE_ROOT:-$EXTERNAL_MOUNT/active/state}"
+fi
 EXPECTED_CACHE_DIR="$EXTERNAL_STATE_ROOT/cache-mixxx-integration"
 STATE_DIR="${MIXXX_INTEGRATION_PUSH_STATE_DIR:-$CACHE_DIR/push-changed}"
 STATE_FILE="push-events.tsv"
@@ -86,17 +114,34 @@ else:
 PY
 }
 
-ensure_external_state() {
+ensure_state_layout() {
     local real_cache real_state mount_line uuid fstype
+    if [[ -z "$EXTERNAL_MOUNT" ]]; then
+        mkdir -p "$CACHE_DIR" "$STATE_DIR" || {
+            printf 'ABORT: could not create local push state directories\n' >&2
+            exit 1
+        }
+        if [[ ! -w "$STATE_DIR" ]]; then
+            printf 'ABORT: push state directory is not writable: %s\n' "$STATE_DIR" >&2
+            exit 1
+        fi
+        return 0
+    fi
+
     if [[ ! -d "$EXTERNAL_STATE_ROOT" ]]; then
         printf 'ABORT: external state root is absent: %s\n' "$EXTERNAL_STATE_ROOT" >&2
         exit 1
     fi
     mount_line=$(findmnt -n -o UUID,FSTYPE "$EXTERNAL_MOUNT" 2>/dev/null || true)
     read -r uuid fstype <<< "$mount_line"
-    if [[ "$uuid" != "$EXTERNAL_UUID" || "$fstype" != "btrfs" ]]; then
-        printf 'ABORT: external storage mismatch at %s: uuid=%s fstype=%s\n' \
-            "$EXTERNAL_MOUNT" "${uuid:-missing}" "${fstype:-missing}" >&2
+    if [[ -n "$EXTERNAL_UUID" && "$uuid" != "$EXTERNAL_UUID" ]]; then
+        printf 'ABORT: external storage UUID mismatch at %s: uuid=%s, expected %s\n' \
+            "$EXTERNAL_MOUNT" "${uuid:-missing}" "$EXTERNAL_UUID" >&2
+        exit 1
+    fi
+    if [[ -n "$EXTERNAL_FSTYPE" && "$fstype" != "$EXTERNAL_FSTYPE" ]]; then
+        printf 'ABORT: external storage filesystem mismatch at %s: fstype=%s, expected %s\n' \
+            "$EXTERNAL_MOUNT" "${fstype:-missing}" "$EXTERNAL_FSTYPE" >&2
         exit 1
     fi
     real_cache=$(readlink -f "$CACHE_DIR" 2>/dev/null || true)
@@ -120,7 +165,7 @@ ensure_external_state() {
     fi
 }
 
-ensure_external_state
+ensure_state_layout
 STATE_PATH="$STATE_DIR/$STATE_FILE"
 ASSESSMENT_PATH="$STATE_DIR/$ASSESSMENT_FILE"
 AUTHORIZATION_PATH="$STATE_DIR/$AUTHORIZATION_FILE"
@@ -147,7 +192,7 @@ last_push_start_epoch() {
 
 throttle_wait() {
     local last now elapsed remaining
-    ensure_external_state
+    ensure_state_layout
     last=$(last_push_start_epoch)
     (( last > 0 )) || return 0
     now=$(date +%s)
@@ -156,7 +201,7 @@ throttle_wait() {
     remaining=$(( INTERVAL_SECONDS - elapsed ))
     log "throttle: waiting ${remaining}s before next push start (configured spacing ${INTERVAL_SECONDS}s)"
     sleep "$remaining"
-    ensure_external_state
+    ensure_state_layout
 }
 
 validate_manifest() {

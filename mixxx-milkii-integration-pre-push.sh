@@ -9,9 +9,25 @@ remote="$1"
 url="$2"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 INTEGRATION_DOC="$SCRIPT_DIR/INTEGRATION.md"
+INTEGRATION_CONFIG="${MIXXX_INTEGRATION_CONFIG:-$HOME/.config/mixxx-integration/config.sh}"
+INTEGRATION_CONFIG_VARIABLES=(MIXXX_INTEGRATION_CACHE_DIR)
+declare -A INTEGRATION_ENV_OVERRIDES=()
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ -v "$config_var" ]]; then
+        INTEGRATION_ENV_OVERRIDES["$config_var"]="${!config_var}"
+    fi
+done
+if [[ -f "$INTEGRATION_CONFIG" ]]; then
+    source "$INTEGRATION_CONFIG"
+fi
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ ${INTEGRATION_ENV_OVERRIDES[$config_var]+set} == set ]]; then
+        printf -v "$config_var" '%s' "${INTEGRATION_ENV_OVERRIDES[$config_var]}"
+    fi
+done
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 BUILD_DIR="$REPO_ROOT/build"
-CACHE_DIR="${HOME}/.cache/mixxx-integration"
+CACHE_DIR="${MIXXX_INTEGRATION_CACHE_DIR:-$HOME/.cache/mixxx-integration}"
 HOOK_TIMEOUT=3600
 PRIVATE_COMMIT_EMAIL="git@milkmiruku.com"
 BUILD_JOBS=$(( $(nproc) - 2 )); [[ $BUILD_JOBS -lt 1 ]] && BUILD_JOBS=1

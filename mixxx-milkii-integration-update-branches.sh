@@ -31,12 +31,15 @@
 #   integrating  — exact integration SHA built and tested locally
 #   integrated   — the same SHA after strict GitHub Actions success
 #
-# Runtime state files (not committed):
-#   ~/.cache/mixxx-integration/<name>.built   — exact build signature
-#   ~/.cache/mixxx-integration/<name>.tested  — build signature plus pass/fail
-#   ~/.cache/mixxx-integration/tests-passed   — combined pass summary
-#   /tmp/mixxx-integration-status             — progress log
-#   /tmp/mixxx-test-logs/<name>.log           — per-tree gtest output
+# Runtime state files (not committed; paths are machine-profile configurable):
+#   $MIXXX_INTEGRATION_CACHE_DIR/<name>.built   - exact build signature
+#   $MIXXX_INTEGRATION_CACHE_DIR/<name>.tested  - build signature plus pass/fail
+#   $MIXXX_INTEGRATION_CACHE_DIR/tests-passed   - combined pass summary
+#   $MIXXX_INTEGRATION_STATUS_FILE              - progress log
+#   $MIXXX_INTEGRATION_TEST_LOG_DIR/<name>.log  - per-tree gtest output
+# Defaults are ~/.cache/mixxx-integration, /tmp/mixxx-integration-status,
+# and /tmp/mixxx-test-logs. A host may supply
+# ~/.config/mixxx-integration/config.sh or direct environment overrides.
 
 set -euo pipefail
 
@@ -44,13 +47,45 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MIXXX_MAIN="$SCRIPT_DIR"
 MIXXX_DEV="$(dirname "$MIXXX_MAIN")"
 INTEGRATION_DOC="$MIXXX_MAIN/INTEGRATION.md"
+INTEGRATION_CONFIG="${MIXXX_INTEGRATION_CONFIG:-$HOME/.config/mixxx-integration/config.sh}"
+INTEGRATION_CONFIG_VARIABLES=(
+    MIXXX_INTEGRATION_CACHE_DIR
+    MIXXX_INTEGRATION_TEST_LOG_DIR
+    MIXXX_INTEGRATION_STATUS_FILE
+    MIXXX_INTEGRATION_EXTERNAL_MOUNT
+    MIXXX_INTEGRATION_EXTERNAL_UUID
+    MIXXX_INTEGRATION_EXTERNAL_FSTYPE
+    MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT
+    MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT
+)
+declare -A INTEGRATION_ENV_OVERRIDES=()
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ -v "$config_var" ]]; then
+        INTEGRATION_ENV_OVERRIDES["$config_var"]="${!config_var}"
+    fi
+done
+if [[ -f "$INTEGRATION_CONFIG" ]]; then
+    source "$INTEGRATION_CONFIG"
+fi
+for config_var in "${INTEGRATION_CONFIG_VARIABLES[@]}"; do
+    if [[ ${INTEGRATION_ENV_OVERRIDES[$config_var]+set} == set ]]; then
+        printf -v "$config_var" '%s' "${INTEGRATION_ENV_OVERRIDES[$config_var]}"
+    fi
+done
 BUILD_JOBS=$(( $(nproc) - 2 )); [[ $BUILD_JOBS -lt 1 ]] && BUILD_JOBS=1
 BUILD_NICE=15
-TEST_LOG_DIR="/tmp/mixxx-test-logs"
-CACHE_DIR="${HOME}/.cache/mixxx-integration"
-EXTERNAL_MOUNT="${MIXXX_INTEGRATION_EXTERNAL_MOUNT:-/run/media/milkii/MIXXXBUILD}"
-EXTERNAL_UUID="${MIXXX_INTEGRATION_EXTERNAL_UUID:-e92630d1-ee2a-4423-a316-9e0947cdaa33}"
-EXTERNAL_BUILD_ROOT="${MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT:-$EXTERNAL_MOUNT/active/mixxx-dev}"
+TEST_LOG_DIR="${MIXXX_INTEGRATION_TEST_LOG_DIR:-/tmp/mixxx-test-logs}"
+STATUS_FILE="${MIXXX_INTEGRATION_STATUS_FILE:-/tmp/mixxx-integration-status}"
+CACHE_DIR="${MIXXX_INTEGRATION_CACHE_DIR:-$HOME/.cache/mixxx-integration}"
+EXTERNAL_MOUNT="${MIXXX_INTEGRATION_EXTERNAL_MOUNT:-}"
+EXTERNAL_UUID="${MIXXX_INTEGRATION_EXTERNAL_UUID:-}"
+EXTERNAL_FSTYPE="${MIXXX_INTEGRATION_EXTERNAL_FSTYPE:-}"
+EXTERNAL_STATE_ROOT="${MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT:-}"
+EXTERNAL_BUILD_ROOT="${MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT:-}"
+if [[ -n "$EXTERNAL_MOUNT" ]]; then
+    EXTERNAL_STATE_ROOT="${EXTERNAL_STATE_ROOT:-$EXTERNAL_MOUNT/active/state}"
+    EXTERNAL_BUILD_ROOT="${EXTERNAL_BUILD_ROOT:-$EXTERNAL_MOUNT/active/mixxx-dev}"
+fi
 
 ensure_exact_symlink() {
     local link_path="$1" target="$2" label="$3" actual
@@ -72,31 +107,43 @@ ensure_exact_symlink() {
 }
 
 ensure_runtime_layout() {
-    local external_state="$EXTERNAL_MOUNT/active/state"
     local mount_line uuid fstype
+    if [[ -z "$EXTERNAL_MOUNT" ]]; then
+        mkdir -p "$CACHE_DIR" "$TEST_LOG_DIR" "$(dirname "$STATUS_FILE")" || {
+            echo "ABORT: could not create local integration state directories" >&2
+            exit 1
+        }
+        return 0
+    fi
+
     [[ -d "$EXTERNAL_MOUNT" ]] || {
         echo "ABORT: external storage missing: $EXTERNAL_MOUNT" >&2
         exit 1
     }
     mount_line=$(findmnt -n -o UUID,FSTYPE "$EXTERNAL_MOUNT" 2>/dev/null || true)
     read -r uuid fstype <<< "$mount_line"
-    if [[ "$uuid" != "$EXTERNAL_UUID" || "$fstype" != "btrfs" ]]; then
-        echo "ABORT: external storage mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing} fstype=${fstype:-missing}" >&2
+    if [[ -n "$EXTERNAL_UUID" && "$uuid" != "$EXTERNAL_UUID" ]]; then
+        echo "ABORT: external storage UUID mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing}, expected $EXTERNAL_UUID" >&2
         exit 1
     fi
-    mkdir -p "$external_state/cache-mixxx-integration" "$external_state/mixxx-test-logs" || {
+    if [[ -n "$EXTERNAL_FSTYPE" && "$fstype" != "$EXTERNAL_FSTYPE" ]]; then
+        echo "ABORT: external storage filesystem mismatch at $EXTERNAL_MOUNT: fstype=${fstype:-missing}, expected $EXTERNAL_FSTYPE" >&2
+        exit 1
+    fi
+    mkdir -p "$EXTERNAL_STATE_ROOT/cache-mixxx-integration" "$EXTERNAL_STATE_ROOT/mixxx-test-logs" || {
         echo "ABORT: could not create external integration state directories" >&2
         exit 1
     }
-    mkdir -p "$HOME/.cache" || exit 1
-    ensure_exact_symlink "$CACHE_DIR" "$external_state/cache-mixxx-integration" "integration cache"
-    ensure_exact_symlink "$TEST_LOG_DIR" "$external_state/mixxx-test-logs" "integration test log directory"
-    ensure_exact_symlink "/tmp/mixxx-integration-status" "$external_state/mixxx-integration-status" "integration status file"
+    mkdir -p "$(dirname "$CACHE_DIR")" "$(dirname "$TEST_LOG_DIR")" "$(dirname "$STATUS_FILE")" || exit 1
+    ensure_exact_symlink "$CACHE_DIR" "$EXTERNAL_STATE_ROOT/cache-mixxx-integration" "integration cache"
+    ensure_exact_symlink "$TEST_LOG_DIR" "$EXTERNAL_STATE_ROOT/mixxx-test-logs" "integration test log directory"
+    ensure_exact_symlink "$STATUS_FILE" "$EXTERNAL_STATE_ROOT/mixxx-integration-status" "integration status file"
 }
 
 check_deps() {
     local missing=() warn=()
-    local required=(git gh python3 cmake ninja ccache ldd timeout nice nproc awk free du cut stat sha256sum mktemp findmnt readlink)
+    local required=(git gh python3 cmake ninja ccache ldd timeout nice nproc awk free du cut stat sha256sum mktemp readlink)
+    [[ -z "$EXTERNAL_MOUNT" ]] || required+=(findmnt)
     local optional_map=(
         "sensors:sensors (lm-sensors) is optional — omitted from sys_stats CPU temp"
         "tqdm:tqdm is optional — progress bars during builds fall back to plain output"
@@ -308,7 +355,6 @@ _TEST_RESULTS=()    # "name:secs:pass|fail|skip"
 
 # Status file: `tail -f $STATUS_FILE` in a separate terminal shows real-time progress
 # without the noise of thousands of test lines. Updated at each phase/branch transition.
-STATUS_FILE="/tmp/mixxx-integration-status"
 SENTINEL_FILE="${CACHE_DIR}/tests-passed"
 mkdir -p "$CACHE_DIR" "$TEST_LOG_DIR"
 # Timestamped status line: colour-codes by keyword (PHASE/DONE/PASS/FAIL/WARN).
@@ -462,52 +508,26 @@ gate_records() {
 
 validate_external_storage() {
     local mount_line uuid fstype
+    [[ -z "$EXTERNAL_MOUNT" ]] && return 0
     [[ -d "$EXTERNAL_MOUNT" ]] || {
         status "ABORT external storage missing: $EXTERNAL_MOUNT"
         return 1
     }
     mount_line=$(findmnt -n -o UUID,FSTYPE "$EXTERNAL_MOUNT" 2>/dev/null || true)
     read -r uuid fstype <<< "$mount_line"
-    if [[ "$uuid" != "$EXTERNAL_UUID" || "$fstype" != "btrfs" ]]; then
-        status "ABORT external storage mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing} fstype=${fstype:-missing}"
+    if [[ -n "$EXTERNAL_UUID" && "$uuid" != "$EXTERNAL_UUID" ]]; then
+        status "ABORT external storage UUID mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing}, expected $EXTERNAL_UUID"
+        return 1
+    fi
+    if [[ -n "$EXTERNAL_FSTYPE" && "$fstype" != "$EXTERNAL_FSTYPE" ]]; then
+        status "ABORT external storage filesystem mismatch at $EXTERNAL_MOUNT: fstype=${fstype:-missing}, expected $EXTERNAL_FSTYPE"
         return 1
     fi
 }
 
-ensure_build_layout() {
-    local dir="$1" name="$2"
-    local external_parent external_build target compat compat_target desired_src
-    validate_external_storage || return 1
-    external_parent="$EXTERNAL_BUILD_ROOT/$name"
-    external_build="$external_parent/build"
-
-    if [[ -L "$dir/build" ]]; then
-        target=$(readlink "$dir/build" 2>/dev/null || true)
-        if [[ "$target" != "$external_build" ]]; then
-            status "ABORT $name build symlink points to ${target:-nowhere}, expected $external_build"
-            return 1
-        fi
-    elif [[ -e "$dir/build" ]]; then
-        status "ABORT $name build is a real local directory; migrate it to MIXXXBUILD before building"
-        return 1
-    else
-        mkdir -p "$external_build" || {
-            status "ABORT $name could not create external build directory $external_build"
-            return 1
-        }
-        ln -s "$external_build" "$dir/build" || {
-            status "ABORT $name could not create build symlink $dir/build"
-            return 1
-        }
-    fi
-
-    mkdir -p "$external_build" || {
-        status "ABORT $name external build directory is unavailable: $external_build"
-        return 1
-    }
-
-    desired_src="$dir/src"
-    compat="$external_parent/src"
+ensure_source_compatibility_link() {
+    local dir="$1" name="$2" build_parent="$3"
+    local desired_src="$dir/src" compat="$build_parent/src" compat_target
     if [[ ! -d "$desired_src" ]]; then
         status "ABORT $name source directory is missing: $desired_src"
         return 1
@@ -527,6 +547,74 @@ ensure_build_layout() {
             return 1
         }
     fi
+}
+
+ensure_build_layout() {
+    local dir="$1" name="$2"
+    local external_parent external_build target raw_target
+    validate_external_storage || return 1
+
+    if [[ -z "$EXTERNAL_MOUNT" ]]; then
+        if [[ -L "$dir/build" ]]; then
+            raw_target=$(readlink "$dir/build" 2>/dev/null || true)
+            [[ -n "$raw_target" ]] || {
+                status "ABORT $name build symlink is unreadable: $dir/build"
+                return 1
+            }
+            if [[ "$raw_target" = /* ]]; then
+                target="$raw_target"
+            else
+                target="$dir/$raw_target"
+            fi
+            target=$(readlink -m "$target")
+            mkdir -p "$target" || {
+                status "ABORT $name could not create symlinked build directory $target"
+                return 1
+            }
+            ensure_source_compatibility_link "$dir" "$name" "$(dirname "$target")" || return 1
+        elif [[ -d "$dir/build" ]]; then
+            :
+        elif [[ -e "$dir/build" ]]; then
+            status "ABORT $name build path exists but is not a directory: $dir/build"
+            return 1
+        else
+            mkdir -p "$dir/build" || {
+                status "ABORT $name could not create build directory $dir/build"
+                return 1
+            }
+        fi
+        return 0
+    fi
+
+    external_parent="$EXTERNAL_BUILD_ROOT/$name"
+    external_build="$external_parent/build"
+
+    if [[ -L "$dir/build" ]]; then
+        target=$(readlink "$dir/build" 2>/dev/null || true)
+        if [[ "$target" != "$external_build" ]]; then
+            status "ABORT $name build symlink points to ${target:-nowhere}, expected $external_build"
+            return 1
+        fi
+    elif [[ -e "$dir/build" ]]; then
+        status "ABORT $name build is a real local directory while the external-storage profile is active"
+        return 1
+    else
+        mkdir -p "$external_build" || {
+            status "ABORT $name could not create external build directory $external_build"
+            return 1
+        }
+        ln -s "$external_build" "$dir/build" || {
+            status "ABORT $name could not create build symlink $dir/build"
+            return 1
+        }
+    fi
+
+    mkdir -p "$external_build" || {
+        status "ABORT $name external build directory is unavailable: $external_build"
+        return 1
+    }
+
+    ensure_source_compatibility_link "$dir" "$name" "$external_parent"
 }
 
 clang_format_required_version() {
