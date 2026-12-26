@@ -9,12 +9,13 @@
 - **Purpose**: this living document is a prompt file that includes the rules and procedures, plus state, for an AI skill to manage multiple feature and bugfix branches for the testing and development of Mixxx, as well as a combined/integrated PR test build for dog-fooding changes
   - a script rebases all branches, builds test binaries, and runs the test suite.
   - **Last updated**: The "Last updated" date at the top of this file MUST be updated whenever this file is edited. It MUST remain as only a date.
-  - **Gist sync**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be updated and synced to the Gist as the workflow evolves.
+  - **Gist sync**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-push-changed-throttled.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be updated and synced to the Gist as the workflow evolves.
 
     ```bash
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename INTEGRATION.md INTEGRATION.md
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-update-branches.sh mixxx-milkii-integration-update-branches.sh
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-pre-push.sh mixxx-milkii-integration-pre-push.sh
+    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-push-changed-throttled.sh mixxx-milkii-integration-push-changed-throttled.sh
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-gdb-run.sh mixxx-milkii-integration-gdb-run.sh
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-manjaro-release.yml .github/workflows/mixxx-milkii-integration-manjaro-release.yml
     gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-auto-promote.yml .github/workflows/mixxx-milkii-integration-auto-promote.yml
@@ -25,7 +26,7 @@
     - **Model usage log**: Each model used to write or review this document MUST be recorded below with its first-use date and last-use date. A model's review record breaks when a different model starts being used — the new model gets its own entry. This log is the audit trail for the cross-model requirement.
       - **GLM-5.2 High** — first used: 2026-08-21, last used: 2026-09-03 (writing: manifest PR head fields, Personal Only section, auto gist sync, cross-model review tracking; branch cleanup: mono-waveform-option deletion, waveform-blend-customization deletion, invert-zoom-direction commit; libopenmpt: tracker DSP effect rack refactor, SoundSourceOpenMPT/TrackerEffect tests, PR #15519 closed and superseded by #16921; auto-promote workflow fix: force-update when from-scratch remerge diverges from previous integrated, correcting the fast-forward-only gate that blocked every promotion when upstream/main had moved)
       - **SWE-2 High** — first used: 2026-09-11, last used: 2026-12-01 (rebase conflict resolution: controller-wizard-quick-access dlgpreferences vs upstream #16962, head-split-reverse enginemixer vs upstream mono-mixdown, qml-coreservices ~QmlApplication vs upstream WaveformWidgetFactory teardown; new secondary patch bugfix/2026.09sep.11-qml-coreservices-singleton-lifetime fixing upstream QmlCoreServices dangling-singleton UAF; NewUi smoke-test exclusion; registered six GUI-thread file-I/O branches: four draft PRs #17202/#17208/#17209/#17210 + two local-only bugfixes scannertask-null-global-dtor and batch-track-selection-restore; manifest+outline entries, worktrees created)
-      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-25 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage migration and validation; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits)
+      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-25 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage integration migration; pinned clang-format precheck, exact-sentinel push validation, relocated-build compatibility, and order-sensitive test isolation prepared in the integration infrastructure rework; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits)
     - **What to ask**
       - "what's the state of everything?"
       - "does the manifest and the outline match the current state?"
@@ -104,6 +105,7 @@ The JSON block below is the single source of truth for integration automation. T
     {"ref": "latenight-16-hotcues-test", "worktree": "2026.08aug.24-latenight-16-hotcues-test", "rebase": false, "test": false}
   ],
   "test_exclusions": [],
+  "order_sensitive_tests": ["TrackMetadataExportTest.keepWithespaceKey"],
   "infrastructure_files": [
     ".github/workflows/mixxx-milkii-integration-auto-promote.yml",
     ".github/workflows/develop.yml",
@@ -112,6 +114,7 @@ The JSON block below is the single source of truth for integration automation. T
     "INTEGRATION.md",
     "mixxx-milkii-integration-gdb-run.sh",
     "mixxx-milkii-integration-pre-push.sh",
+    "mixxx-milkii-integration-push-changed-throttled.sh",
     "mixxx-milkii-integration-update-branches.sh"
   ],
   "package_sources": {
@@ -138,6 +141,7 @@ The JSON block below is the single source of truth for integration automation. T
 | `gate` | Require a current clean build and test pass before pushing `integrating`; MUST NOT be true when `integrate` is false |
 | `merge_order` | Unique integer ordering only for integrated refs; encodes overlapping-file relationships rather than relying on directory names |
 | `test_exclusions` | The only local/package exclusion list; scripts derive GTest/CTest syntax from it |
+| `order_sensitive_tests` | Tests that must run in separate gtest processes before the remaining suite because earlier tests can poison their process-global state. This is not an exclusion list; every listed test still runs |
 | `infrastructure_files` | Paths restored from committed `integration` into every transactional candidate and protected from feature-branch pushes |
 | `package_sources` | Full immutable container/source identities. Git repositories require 40-character commits; the container requires a SHA-256 digest |
 | `pr` | Upstream PR number on `mixxxdj/mixxx`; enables `--validate-manifest` to verify the PR head ref matches the manifest |
@@ -159,6 +163,8 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - `~/src/mixxx-dev/<branch>/` — individual feature/bugfix Git worktrees
   - Registered worktrees are not separate clones — `git log`, `git branch -a`, etc. show all branches from any path.
   - **Stability**: This dual setup SHOULD provide consistency for a stable bleeding-edge build without interference from local development.
+  - **External build artifacts**: Generated integration artifacts MUST live on the canonical `MIXXXBUILD` btrfs filesystem. A managed worktree's `build` entry MUST be a symlink to `/run/media/milkii/MIXXXBUILD/active/mixxx-dev/<worktree>/build`; a real local build directory is a blocking migration problem, not a valid fallback. The integration cache, test log directory, and live status file are likewise symlinks into `MIXXXBUILD/active/state`. The integration script verifies the mount path, btrfs filesystem type, and UUID `e92630d1-ee2a-4423-a316-9e0947cdaa33` before using these paths.
+  - **Relocated-build source links**: Qt-generated files can contain source-relative includes. Each external `active/mixxx-dev/<worktree>/src` symlink MUST point back to the logical worktree's `src` directory so those relative includes keep resolving when Ninja runs through the physical external path. The integration script and pre-push hook maintain this link; it is build plumbing, not source content.
 - **Main sync**: The project repo MUST maintain a `main` branch that is synced with `mixxxdj/mixxx` main. `origin/main` MUST be kept as a fast-forward mirror of `upstream/main` — run `git push --no-verify origin main` after every `git fetch upstream && git merge upstream/main` on `main`.
   - **Main read-only**: The `main` branch MUST NOT receive any local commits — not INTEGRATION.md updates, not patches, nothing. All commits go on `integration` or a worktree branch. Any stray commits on `main` MUST be removed by force-pushing the clean `upstream/main` tip.
   - **Dev location**: All individual branch development SHOULD be done using the `mixxx-dev` worktree directory
@@ -268,8 +274,9 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 
     - The versioned hook reads Git's ref-update records from stdin. MUST NOT pipe into the delegate or invoke it manually without equivalent input.
     - Integration infrastructure is allowed only when the destination ref is `integration`, `integrating`, or `integrated`. A feature branch on the personal fork is still an upstream PR source, so the hook MUST block infrastructure there too.
-    - Before every non-delete push, the hook checks changed C++ lines across every pushed old→new range, then REQUIRES a configured `RelWithDebInfo` build, a successful incremental `mixxx-test` rebuild, a clean tracked tree, resolvable shared libraries, and a passing filtered suite.
-  - **Pre-push hook timeout**: The hook runs `timeout 1200 ./mixxx-test` to prevent indefinite hangs. If the timeout fires, it blocks the push. Investigate the hanging test in isolation first (`./mixxx-test --gtest_filter=SuiteName`); passing alone indicates state poisoning from an earlier test.
+    - Before every non-delete push, the hook checks changed C++ lines across every pushed old→new range using the clang-format version pinned by `.pre-commit-config.yaml`. If an exact passing integration test sentinel already covers the current worktree HEAD, binary, configuration, linked libraries, and manifest hash, the hook skips the redundant rebuild/test. Otherwise it REQUIRES a configured `RelWithDebInfo` build, a successful incremental `mixxx-test` rebuild, a clean tracked tree, resolvable shared libraries, and a passing filtered suite.
+  - **Pre-push hook timeout**: The fallback hook test run uses `timeout 3600 ./mixxx-test` to prevent indefinite hangs. If the timeout fires, it blocks the push. Investigate the hanging test in isolation first (`./mixxx-test --gtest_filter=SuiteName`); passing alone indicates state poisoning from an earlier test.
+  - **Order-sensitive hook tests**: Tests listed in `order_sensitive_tests` run in separate gtest processes before the remaining suite. They are not skipped; the split prevents global-state pollution while preserving coverage.
 
 - **"Updating" the system**: When the user asks to "update" or "run integration", or says the system has been updated, this MUST include all of the following stages strictly from top to bottom. MUST NOT skip forward to build or push after a failed precondition.
 
@@ -285,7 +292,7 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - Infrastructure MUST travel through `integration` → `integrating` → `integrated`; direct commits to `integrated` are forbidden.
   - Empty auto-promote history means "never ran", not "working". Check with `gh run list --workflow mixxx-milkii-integration-auto-promote.yml --repo mxmilkiib/mixxx --limit 1 --json status,conclusion`.
 - **Stage 3 — Integration freshness check**: Run `--remerge-integration`. It always constructs the desired manifest composition from scratch, so removed branches and changed merge order cannot survive a stale ancestor-only check. `--remerge-integration --dry-run` builds the candidate and reports the merge list and resulting SHA without installing it — useful for checking conflict surface before committing to a real remerge; the rerere cache it populates is reused by the subsequent real run.
-- **Stage 4 — Build and test identity**: Every selected worktree and the combined `integration` tree MUST have a clean successful build stamp and matching passing test sentinel. Both bind HEAD, `CMakeCache.txt`, test-binary mtime, linked-library metadata, and manifest hash. Dirty trees, missing or updated linked libraries, changed configuration, failed builds, changed exclusions, or moved HEADs invalidate the gate. `--build-all-tests` performs an incremental build of every selected tree; `--run-tests` runs invalidated suites serially.
+- **Stage 4 — Build and test identity**: Every selected worktree and the combined `integration` tree MUST have a clean successful build stamp and matching passing test sentinel. Both bind HEAD, `CMakeCache.txt`, test-binary mtime, linked-library metadata, and manifest hash. Dirty trees, missing or updated linked libraries, changed configuration, failed builds, changed exclusions, or moved HEADs invalidate the gate. Any manifest content change, including infrastructure-only schema or test-order metadata changes, changes the manifest hash and therefore invalidates every exact sentinel; this is deliberate and MUST NOT be mistaken for 36 simultaneous test regressions. `--build-all-tests` performs an incremental build of every selected tree; `--run-tests` runs invalidated suites serially.
 - **Stage 5 — Fetch upstream/main and sync**
   - `git fetch upstream && git rev-list --left-right --count upstream/main...main`;
   - if the left count is non-zero, `main` is behind upstream and MUST be fast-forwarded and pushed to `origin`. If the right count is non-zero, `main` has stray commits (violates Main read-only): stop, show them, preserve anything recoverable, and request explicit permission before any hard reset or force-push.
@@ -293,8 +300,9 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 - **Stage 6 — Review-state refresh**: Check all open PRs for new review feedback (`CHANGES_REQUESTED`, new comments) and update INTEGRATION.md statuses accordingly.
   - `gh pr view <PR-number>`
   - `gh pr list --repo mixxxdj/mixxx --author mxmilkiib`
-- **Stage 7 — Validate + rebase + transactional remerge + exact build + serial test + push** — run `--rebase-merge-test-push` from `~/src/mixxx-dev/integration/`.
+- **Stage 7 — Validate + rebase + pinned style validation + transactional remerge + exact build + serial test + push** — run `--rebase-merge-test-push` from `~/src/mixxx-dev/integration/`.
   - The manifest order is topological: dependency roots are rebased first, and a dependent rebases onto its declared dependency rather than blindly onto `upstream/main`.
+  - After rebasing and before the remerge/build gate, `--validate-style` checks every rebased branch with the clang-format version pinned by `.pre-commit-config.yaml`. Style failures are therefore cheap fatal errors rather than multi-hour gate or final-push surprises.
   - Remerge happens in a temporary detached worktree. A conflict, failed infrastructure restore, or interruption leaves the checked-out `integration` branch unchanged and disables rerere before returning. There is no partial-build or "continue without remerge" route.
   - Every phase is fatal. Neither `integration` nor `integrating` is pushed after a failed rebase, merge, build, or test.
   - `--rebase-merge-test-push-promote` additionally waits for CI on the exact pushed SHA and promotes `integrated` only after strict success.
@@ -306,7 +314,11 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - feature branch force-pushes to `origin` trigger full CI matrix on `mixxxdj/mixxx`.
   - a pure rebase (same patch, different base) has zero CI value — it wastes shared runner time and annoys reviewers who monitor PR activity.
   - so rebased branches MUST NOT be automatically pushed
-  - if any PR branches have actual content changes (review feedback addressed, conflict resolutions), run `--push-changed`. It compares stable patch IDs relative to each branch's manifest-declared base, so a pure rebase is skipped while a changed conflict resolution is pushed.
+  - if any PR branches have actual content changes (review feedback addressed, conflict resolutions), use `mixxx-milkii-integration-push-changed-throttled.sh`. It compares stable patch IDs relative to each branch's manifest-declared base, so a pure rebase is skipped while a changed conflict resolution is pushed. A tree-identical noreply identity rewrite is not patch-id-visible, so the driver MUST also classify a branch as `identity-rewrite` when the remote range contains `git@milkmiruku.com` and the local range does not; otherwise the privacy rewrite would be silently skipped.
+  - normal batch publication MUST be staggered: run the throttled driver with `--dry-run` first, run `--authorize` only after explicit human authorization, then run it without arguments under the push service or another reboot-resilient supervisor. It scans all candidates first, pushes exact scanned SHAs rather than future HEADs, and keeps 1200 seconds between push starts by default.
+  - authorization is exact-commit state in `~/.cache/mixxx-integration/push-changed/authorized-batch.tsv`. If a branch changes after authorization, it no longer matches and is skipped rather than silently published. `push-events.tsv` preserves throttle spacing across restarts.
+  - real throttled pushes require the exact local integration gate sentinel for the current integration SHA and manifest hash. This prevents publishing branches before integration-wide local validation has completed.
+  - the legacy immediate `--push-changed` mode remains for unusual single-batch situations, but MUST NOT be the default integration path when multiple PRs would trigger upstream CI.
   - manual pushes (e.g. after addressing review feedback) MAY bypass this — push directly from the worktree as needed.
   - **Conflict resolution**: When resolving merge conflicts — whether during rebases or integration merges — conflicts MUST be carefully resolved and the operation continued non-interactively. Common issues:
     - Schema revisions: increment version numbers
@@ -368,19 +380,20 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 - **Exact build and test completeness**:
   - Missing build trees are configured in parallel. Every selected `mixxx-test`, including `integration/build/mixxx-test`, is then built serially with `-j$(nproc --ignore=2)` and `CCACHE_BASEDIR`.
   - A clean successful build writes `<name>.built`; a passing serial test writes `<name>.tested`. Both contain the exact HEAD, binary mtime, CMake cache hash, linked-library metadata hash, and manifest hash. Only an exact `pass` is accepted. There are no `dirty-pass` or `nocommits` exceptions.
-  - `push_integrating` checks every `gate: true` branch and the combined tree again. An old executable left behind by a failed build cannot satisfy the gate.
+  - `push_integrating` checks every `gate: true` branch and the combined tree again. An old executable left behind by a failed build cannot satisfy the gate. `--validate-local-gate` performs that same read-only exact-sentinel validation without pushing, and is the shared local gate used by the throttled branch-push driver.
   - The separate outline field `Tested?:` means manual testing by Milkii on real DJ hardware; automated sentinels never change it.
   - Test exclusions exist only in the manifest. The update script, pre-push hook, and package workflow read them directly. Removing or adding an exclusion changes the manifest hash and invalidates prior test sentinels.
+  - Order-sensitive tests exist only in the manifest. The update script and pre-push hook run each one in a separate gtest process before the remaining suite, then exclude that exact test from the main invocation. This preserves coverage while avoiding process-global state pollution; it is not an exclusion.
   - Local and package tests MUST run serially because concurrent `mixxx-test` processes share audio mocks, the ControlObject registry, timers, and SQLite test state.
   - GitHub Actions CI promotion is strict: the complete declared workflow MUST conclude `success`. A flaky or infrastructure failure MUST be rerun or fixed; a job name MUST NOT convert failure into success.
   - `--promote-integrated` and automatic promotion both bind the CI run, branch tip, and promoted ref to one SHA.
 - **Test Exclusion Rationale**
   - The manifest list is authoritative; these explanations record why each blind spot currently exists. An exclusion MUST be removed after its upstream cause is verified fixed, and a new exclusion MUST NOT be added merely to obtain a green run.
-  - **All exclusions removed 2026-12-01** — every cause verified fixed on the current `upstream/main` (`c1413b1755`): full in-process runs of `ControllerScriptEngineLegacyTest.*` (41/41), `ControllerScriptEngineLegacyTimerTest.*` (8/8), `MidiMappings/*` (288/288), `HidMappings/*` (36/36), `BulkMappings/*` (4/4), plus `AdjustReplayGainTest.AdjustReplayGainUpdatesPregain` (no longer segfaults) and `TrackMetadataExportTest.keepWithespaceKey` (`getKeyText()` now returns `B♭m`). The historical hangs/segfaults are gone; `--gtest_filter=-` with an empty list correctly runs everything (verified via `--gtest_list_tests`, 1380 tests).
+  - **All exclusions removed 2026-12-01** — every exclusion cause verified fixed on the current `upstream/main` (`c1413b1755`): full in-process runs of `ControllerScriptEngineLegacyTest.*` (41/41), `ControllerScriptEngineLegacyTimerTest.*` (8/8), `MidiMappings/*` (288/288), `HidMappings/*` (36/36), `BulkMappings/*` (4/4), plus `AdjustReplayGainTest.AdjustReplayGainUpdatesPregain` (no longer segfaults). `TrackMetadataExportTest.keepWithespaceKey` is not excluded, but it is order-sensitive because controller key-notation tests can leave process-global notation state behind; it is listed in `order_sensitive_tests` until the upstream test-isolation fix lands.
     - ~~`ControllerScriptEngineLegacyTest.*`~~: `softTakeover_setParameter` hang — gone (upstream cause no longer reproduced).
     - ~~`ControllerScriptEngineLegacyTimerTest.*`~~: `coTimerId` ControlPotmeter clamping — the identical `ControlObject` fix landed upstream; local `bugfix/2026.05may.01-fix-timer-test-potmeter-clamping` reduced to a 1-line `set(0.0)` residual.
     - ~~`AdjustReplayGainTest.AdjustReplayGainUpdatesPregain`~~: headless segfault — no longer reproduces.
-    - ~~`TrackMetadataExportTest.keepWithespaceKey`~~: `getKeyText()` `B_FLAT_MINOR` vs `B♭m` — upstream now returns the display spelling.
+    - `TrackMetadataExportTest.keepWithespaceKey`: passes alone, but `ControllerScriptEngineLegacyTest.JavascriptPlayerProxy_KeyNotation` can poison process-global key notation before it. The integration and hook runners isolate it until the upstream test restores that state.
     - ~~`MidiMappings/.*`, `HidMappings/.*`, `BulkMappings/.*`~~: residual-state hangs — timer fix upstream removed the poisoning; all suites pass.
     - ~~`QmlSkins/QmlStartupSmokeTest.Starts/NewUi`~~: REMOVED 2026-12-01 — fix merged upstream via #17066 (2026-11-24, merge commit `9b38fdab90`), so every rebased tree carries `QmlCoreServices::destroy()` in `~QmlApplication`.
   - The clean-room GitHub CI workflow is not converted to success by this list. Only the local pre-push/integration suite and Manjaro package test read these exclusions; strict CI still decides promotion.

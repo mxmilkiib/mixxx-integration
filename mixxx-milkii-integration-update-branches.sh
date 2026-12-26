@@ -7,6 +7,8 @@
 #
 # Usage:
 #   ./mixxx-milkii-integration-update-branches.sh --validate-manifest
+#   ./mixxx-milkii-integration-update-branches.sh --validate-style        # pinned clang-format precheck
+#   ./mixxx-milkii-integration-update-branches.sh --validate-local-gate   # exact build/test sentinel check
 #   ./mixxx-milkii-integration-update-branches.sh                         # rebase manifest-selected worktrees
 #   ./mixxx-milkii-integration-update-branches.sh --build-all-tests       # build selected branches + integration
 #   ./mixxx-milkii-integration-update-branches.sh --build-integration     # build the smoke-test mixxx binary
@@ -45,10 +47,55 @@ BUILD_JOBS=$(( $(nproc) - 2 )); [[ $BUILD_JOBS -lt 1 ]] && BUILD_JOBS=1
 BUILD_NICE=15
 TEST_LOG_DIR="/tmp/mixxx-test-logs"
 CACHE_DIR="${HOME}/.cache/mixxx-integration"
+EXTERNAL_MOUNT="${MIXXX_INTEGRATION_EXTERNAL_MOUNT:-/run/media/milkii/MIXXXBUILD}"
+EXTERNAL_UUID="${MIXXX_INTEGRATION_EXTERNAL_UUID:-e92630d1-ee2a-4423-a316-9e0947cdaa33}"
+EXTERNAL_BUILD_ROOT="${MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT:-$EXTERNAL_MOUNT/active/mixxx-dev}"
+
+ensure_exact_symlink() {
+    local link_path="$1" target="$2" label="$3" actual
+    if [[ -L "$link_path" ]]; then
+        actual=$(readlink "$link_path" 2>/dev/null || true)
+        if [[ "$actual" != "$target" ]]; then
+            echo "ABORT: $label symlink points to ${actual:-nowhere}, expected $target" >&2
+            exit 1
+        fi
+    elif [[ -e "$link_path" ]]; then
+        echo "ABORT: $label exists as a real file or directory: $link_path" >&2
+        exit 1
+    else
+        ln -s "$target" "$link_path" || {
+            echo "ABORT: could not create $label symlink $link_path" >&2
+            exit 1
+        }
+    fi
+}
+
+ensure_runtime_layout() {
+    local external_state="$EXTERNAL_MOUNT/active/state"
+    local mount_line uuid fstype
+    [[ -d "$EXTERNAL_MOUNT" ]] || {
+        echo "ABORT: external storage missing: $EXTERNAL_MOUNT" >&2
+        exit 1
+    }
+    mount_line=$(findmnt -n -o UUID,FSTYPE "$EXTERNAL_MOUNT" 2>/dev/null || true)
+    read -r uuid fstype <<< "$mount_line"
+    if [[ "$uuid" != "$EXTERNAL_UUID" || "$fstype" != "btrfs" ]]; then
+        echo "ABORT: external storage mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing} fstype=${fstype:-missing}" >&2
+        exit 1
+    fi
+    mkdir -p "$external_state/cache-mixxx-integration" "$external_state/mixxx-test-logs" || {
+        echo "ABORT: could not create external integration state directories" >&2
+        exit 1
+    }
+    mkdir -p "$HOME/.cache" || exit 1
+    ensure_exact_symlink "$CACHE_DIR" "$external_state/cache-mixxx-integration" "integration cache"
+    ensure_exact_symlink "$TEST_LOG_DIR" "$external_state/mixxx-test-logs" "integration test log directory"
+    ensure_exact_symlink "/tmp/mixxx-integration-status" "$external_state/mixxx-integration-status" "integration status file"
+}
 
 check_deps() {
     local missing=() warn=()
-    local required=(git gh python3 cmake ninja ccache ldd timeout nice nproc awk free du cut stat sha256sum mktemp)
+    local required=(git gh python3 cmake ninja ccache ldd timeout nice nproc awk free du cut stat sha256sum mktemp findmnt readlink)
     local optional_map=(
         "sensors:sensors (lm-sensors) is optional — omitted from sys_stats CPU temp"
         "tqdm:tqdm is optional — progress bars during builds fall back to plain output"
@@ -68,6 +115,7 @@ check_deps() {
     for w in "${warn[@]}"; do echo "$w" >&2; done
 }
 check_deps
+ensure_runtime_layout
 
 manifest_query() {
     python3 - "$INTEGRATION_DOC" "$@" <<'PY'
@@ -94,6 +142,12 @@ branches = [{**defaults, **branch} for branch in data["branches"]]
 if action == "validate-json":
     if data.get("schema") != 1:
         raise SystemExit("unsupported integration manifest schema")
+    order_sensitive_tests = data.get("order_sensitive_tests", [])
+    if not isinstance(order_sensitive_tests, list) or \
+       not all(isinstance(test, str) and test for test in order_sensitive_tests):
+        raise SystemExit("order_sensitive_tests must be an array of non-empty strings")
+    if len(order_sensitive_tests) != len(set(order_sensitive_tests)):
+        raise SystemExit("duplicate test in order_sensitive_tests")
     refs = [branch["ref"] for branch in branches]
     worktrees = [branch["worktree"] for branch in branches]
     if len(refs) != len(set(refs)) or len(worktrees) != len(set(worktrees)):
@@ -195,6 +249,8 @@ elif action == "integration-branches":
         print(branch["ref"])
 elif action == "test-filter":
     print(":".join(data["test_exclusions"]))
+elif action == "order-sensitive-tests":
+    print("\n".join(data.get("order_sensitive_tests", [])))
 elif action == "infrastructure-files":
     print("\n".join(data["infrastructure_files"]))
 elif action == "manifest-hash":
@@ -217,6 +273,7 @@ REPOSITORY="$(manifest_query get repository)"
 CI_WORKFLOW="$(manifest_query get ci_workflow)"
 mapfile -t INTEGRATION_BRANCHES < <(manifest_query integration-branches)
 mapfile -t INFRASTRUCTURE_FILES < <(manifest_query infrastructure-files)
+mapfile -t ORDER_SENSITIVE_TESTS < <(manifest_query order-sensitive-tests)
 
 env GIT_PAGER=cat git -C "$MIXXX_MAIN" config rerere.enabled false
 env GIT_PAGER=cat git -C "$MIXXX_MAIN" config rerere.autoupdate true
@@ -386,6 +443,7 @@ build_stamp_valid() {
 test_sentinel_valid() {
     local dir="$1" name="$2" signature status_value
     [[ -f "$CACHE_DIR/${name}.tested" ]] || return 1
+    is_test_binary_stale "$dir" && return 1
     signature=$(build_signature "$dir") || return 1
     read -r _ _ _ _ _ status_value < "$CACHE_DIR/${name}.tested"
     [[ "$(<"$CACHE_DIR/${name}.tested")" == "$signature pass" && "$status_value" == "pass" ]]
@@ -399,6 +457,182 @@ test_records() {
 gate_records() {
     manifest_query branch-records gate
     printf 'integration\tintegration\tupstream/main\tfalse\ttrue\ttrue\ttrue\t-\n'
+}
+
+validate_external_storage() {
+    local mount_line uuid fstype
+    [[ -d "$EXTERNAL_MOUNT" ]] || {
+        status "ABORT external storage missing: $EXTERNAL_MOUNT"
+        return 1
+    }
+    mount_line=$(findmnt -n -o UUID,FSTYPE "$EXTERNAL_MOUNT" 2>/dev/null || true)
+    read -r uuid fstype <<< "$mount_line"
+    if [[ "$uuid" != "$EXTERNAL_UUID" || "$fstype" != "btrfs" ]]; then
+        status "ABORT external storage mismatch at $EXTERNAL_MOUNT: uuid=${uuid:-missing} fstype=${fstype:-missing}"
+        return 1
+    fi
+}
+
+ensure_build_layout() {
+    local dir="$1" name="$2"
+    local external_parent external_build target compat compat_target desired_src
+    validate_external_storage || return 1
+    external_parent="$EXTERNAL_BUILD_ROOT/$name"
+    external_build="$external_parent/build"
+
+    if [[ -L "$dir/build" ]]; then
+        target=$(readlink "$dir/build" 2>/dev/null || true)
+        if [[ "$target" != "$external_build" ]]; then
+            status "ABORT $name build symlink points to ${target:-nowhere}, expected $external_build"
+            return 1
+        fi
+    elif [[ -e "$dir/build" ]]; then
+        status "ABORT $name build is a real local directory; migrate it to MIXXXBUILD before building"
+        return 1
+    else
+        mkdir -p "$external_build" || {
+            status "ABORT $name could not create external build directory $external_build"
+            return 1
+        }
+        ln -s "$external_build" "$dir/build" || {
+            status "ABORT $name could not create build symlink $dir/build"
+            return 1
+        }
+    fi
+
+    mkdir -p "$external_build" || {
+        status "ABORT $name external build directory is unavailable: $external_build"
+        return 1
+    }
+
+    desired_src="$dir/src"
+    compat="$external_parent/src"
+    if [[ ! -d "$desired_src" ]]; then
+        status "ABORT $name source directory is missing: $desired_src"
+        return 1
+    fi
+    if [[ -L "$compat" ]]; then
+        compat_target=$(readlink -f "$compat" 2>/dev/null || true)
+        if [[ "$compat_target" != "$desired_src" ]]; then
+            status "ABORT $name source compatibility link points to ${compat_target:-nowhere}, expected $desired_src"
+            return 1
+        fi
+    elif [[ -e "$compat" ]]; then
+        status "ABORT $name source compatibility path is not a symlink: $compat"
+        return 1
+    else
+        ln -s "$desired_src" "$compat" || {
+            status "ABORT $name could not create source compatibility link $compat"
+            return 1
+        }
+    fi
+}
+
+clang_format_required_version() {
+    python3 - "$MIXXX_MAIN/.pre-commit-config.yaml" <<'PY'
+import pathlib
+import re
+import sys
+
+text = pathlib.Path(sys.argv[1]).read_text()
+match = re.search(r"clang-format==([0-9][^\s'\"]*)", text)
+if not match:
+    raise SystemExit("clang-format version pin not found in .pre-commit-config.yaml")
+print(match.group(1))
+PY
+}
+
+clang_format_version_matches() {
+    local version_output="$1" required_version="$2"
+    [[ "$version_output" =~ clang-format\ version\ ([0-9]+\.[0-9]+\.[0-9]+) ]] && \
+        [[ "${BASH_REMATCH[1]}" == "$required_version" ]]
+}
+
+find_pinned_clang_format() {
+    local required_version="$1" candidate version_output
+    if [[ -n "${MIXXX_CLANG_FORMAT:-}" ]]; then
+        candidate="$MIXXX_CLANG_FORMAT"
+        if [[ -x "$candidate" ]]; then
+            version_output=$("$candidate" --version 2>/dev/null || true)
+            if clang_format_version_matches "$version_output" "$required_version"; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        fi
+        echo "ERROR: MIXXX_CLANG_FORMAT is not executable clang-format $required_version: $candidate" >&2
+        return 1
+    fi
+    for candidate in "$HOME"/.cache/pre-commit/*/py_env-python*/bin/clang-format; do
+        [[ -x "$candidate" ]] || continue
+        version_output=$("$candidate" --version 2>/dev/null || true)
+        if clang_format_version_matches "$version_output" "$required_version"; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    echo "ERROR: clang-format $required_version was not found in the pre-commit environments." >&2
+    echo "ERROR: Run pre-commit once for the integration checkout, or set MIXXX_CLANG_FORMAT." >&2
+    return 1
+}
+
+validate_style_all() {
+    validate_manifest || return 1
+    command -v git-clang-format >/dev/null 2>&1 || {
+        status "ABORT validate_style_all: git-clang-format is required"
+        return 1
+    }
+    local required_version clang_format_bin
+    required_version=$(clang_format_required_version) || return 1
+    clang_format_bin=$(find_pinned_clang_format "$required_version") || return 1
+    status "PHASE validate_style_all - clang-format $required_version"
+
+    local failed=() errors=()
+    local branch_name name base _rebase _test _integrate _gate dependency dir target merge_base style_diff style_rc
+    while IFS=$'\t' read -r branch_name name base _rebase _test _integrate _gate dependency _pr_head _external; do
+        dir="$MIXXX_DEV/$name"
+        target="$base"
+        [[ "$dependency" != "-" ]] && target="$dependency"
+        if ! merge_base=$(env GIT_PAGER=cat git -C "$dir" merge-base HEAD "$target" 2>/dev/null); then
+            errors+=("$name (no merge base with $target)")
+            continue
+        fi
+        set +e
+        style_diff=$(env GIT_PAGER=cat git -C "$dir" clang-format \
+            --binary "$clang_format_bin" --diff "$merge_base" HEAD -- "*.cpp" "*.h" 2>/dev/null)
+        style_rc=$?
+        set -e
+        if [[ $style_rc -eq 0 ]]; then
+            continue
+        fi
+        if [[ $style_rc -eq 1 ]]; then
+            failed+=("$name")
+            printf '%s\n' "Style check failed for $name ($merge_base..HEAD):" >&2
+            printf '%s\n' "$style_diff" | head -30 >&2
+        else
+            errors+=("$name (git clang-format exited $style_rc)")
+        fi
+    done < <(manifest_query branch-records rebase)
+
+    if [[ ${#errors[@]} -gt 0 ]]; then
+        status "ABORT validate_style_all: style checker errors"
+        printf '  - %s\n' "${errors[@]}"
+        return 1
+    fi
+    if [[ ${#failed[@]} -gt 0 ]]; then
+        status "ABORT validate_style_all: ${#failed[@]} branch(es) require clang-format"
+        printf '  - %s\n' "${failed[@]}"
+        return 1
+    fi
+    status "DONE validate_style_all: all rebased branches satisfy clang-format $required_version"
+}
+
+negative_test_filter() {
+    local exclusions="$KNOWN_FAILING" test_name
+    for test_name in "${ORDER_SENSITIVE_TESTS[@]}"; do
+        [[ -n "$exclusions" ]] && exclusions+=":"
+        exclusions+="$test_name"
+    done
+    printf '%s\n' "-$exclusions"
 }
 
 ensure_build_config() {
@@ -709,6 +943,10 @@ build_all_tests() {
         has_build "$dir" || to_configure+=("$dir")
     done < <(test_records)
 
+    for _i in "${!dirs[@]}"; do
+        ensure_build_layout "${dirs[$_i]}" "${names[$_i]}" || return 1
+    done
+
     local configure_failed=() _pids=() _pdirs=() _i
     for dir in "${to_configure[@]}"; do
         name=$(basename "$dir")
@@ -794,6 +1032,7 @@ rebuild_tests_serial() {
 build_integration_binary() {
     local dir="$MIXXX_MAIN"
     status "PHASE build_integration_binary — building mixxx for integration tree"
+    ensure_build_layout "$dir" integration || return 1
     has_build "$dir" || {
         local cfg_log="$CACHE_DIR/configure-integration.log"
         status "  configure (launch) integration"
@@ -859,36 +1098,79 @@ run_tests_serial() {
         dir="${dirs_with_tests[$_i]}"; name="${names_with_tests[$_i]}"
         (( idx++ )) || true
         local log="$TEST_LOG_DIR/${name}.log" stall_secs=180 backstop_secs=3600 t0
+        local main_filter test_rc=0 isolated_test first_output=true
+        main_filter=$(negative_test_filter)
         t0=$(date +%s)
         status "test [$idx/$total] $name (log: $log)"
-        (cd "$dir/build" && ./mixxx-test \
-                --gtest_filter="-${KNOWN_FAILING}") > "$log" 2>&1 &
-        local test_pid=$!
-        local last_count=0 stall_elapsed=0 test_rc=0
-        while kill -0 "$test_pid" 2>/dev/null; do
-            sleep 30
-            local count elapsed
-            count=$(grep -ac 'RUN      ' "$log" 2>/dev/null || true)
-            count=${count:-0}
-            elapsed=$(( $(date +%s) - t0 ))
-            if (( count > last_count )); then
-                last_count=$count; stall_elapsed=0
-            else
-                stall_elapsed=$(( stall_elapsed + 30 ))
-            fi
-            status "  ... [$idx/$total] $name — ${count} tests, ${elapsed}s elapsed"
-            if (( stall_elapsed >= stall_secs )); then
-                status "  STALL [$idx/$total] $name — no new test for ${stall_elapsed}s; killing"
-                kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+
+        # Key-notation tests mutate process-global state. Keep declared victim tests
+        # in separate processes until the upstream test-isolation fix has landed.
+        for isolated_test in "${ORDER_SENSITIVE_TESTS[@]}"; do
+            local list_output list_rc
+            set +e
+            list_output=$(cd "$dir/build" && ./mixxx-test \
+                --gtest_list_tests --gtest_filter="$isolated_test" 2>&1)
+            list_rc=$?
+            set -e
+            if [[ $list_rc -ne 0 ]] || ! grep -q '^  ' <<< "$list_output"; then
+                printf '%s\n' "$list_output" > "$log"
+                status "  FAIL [$idx/$total] $name - order-sensitive test absent or listing failed: $isolated_test"
+                test_rc=1
                 break
             fi
-            if (( elapsed >= backstop_secs )); then
-                status "  TIMEOUT [$idx/$total] $name — exceeded ${backstop_secs}s backstop; killing"
-                kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+            set +e
+            if $first_output; then
+                (cd "$dir/build" && timeout 120 ./mixxx-test \
+                    --gtest_filter="$isolated_test") > "$log" 2>&1
+                test_rc=$?
+            else
+                (cd "$dir/build" && timeout 120 ./mixxx-test \
+                    --gtest_filter="$isolated_test") >> "$log" 2>&1
+                test_rc=$?
+            fi
+            set -e
+            first_output=false
+            if [[ $test_rc -ne 0 ]]; then
+                status "  FAIL [$idx/$total] $name - isolated $isolated_test failed"
                 break
             fi
         done
-        wait "$test_pid" || test_rc=$?
+
+        if [[ $test_rc -eq 0 ]]; then
+            if $first_output; then
+                (cd "$dir/build" && ./mixxx-test \
+                    --gtest_filter="$main_filter") > "$log" 2>&1 &
+            else
+                (cd "$dir/build" && ./mixxx-test \
+                    --gtest_filter="$main_filter") >> "$log" 2>&1 &
+            fi
+            local test_pid=$!
+            local last_count=0 stall_elapsed=0
+            while kill -0 "$test_pid" 2>/dev/null; do
+                sleep 30
+                local count elapsed
+                count=$(grep -ac 'RUN      ' "$log" 2>/dev/null || true)
+                count=${count:-0}
+                elapsed=$(( $(date +%s) - t0 ))
+                if (( count > last_count )); then
+                    last_count=$count; stall_elapsed=0
+                else
+                    stall_elapsed=$(( stall_elapsed + 30 ))
+                fi
+                status "  ... [$idx/$total] $name — ${count} tests, ${elapsed}s elapsed"
+                if (( stall_elapsed >= stall_secs )); then
+                    status "  STALL [$idx/$total] $name — no new test for ${stall_elapsed}s; killing"
+                    kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+                    break
+                fi
+                if (( elapsed >= backstop_secs )); then
+                    status "  TIMEOUT [$idx/$total] $name — exceeded ${backstop_secs}s backstop; killing"
+                    kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+                    break
+                fi
+            done
+            wait "$test_pid" || test_rc=$?
+        fi
         local elapsed signature
         elapsed=$(( $(date +%s) - t0 ))
         if [[ $test_rc -eq 0 ]]; then
@@ -936,7 +1218,7 @@ push_integration() {
     status "DONE integration branch pushed"
 }
 
-push_integrating() {
+validate_local_gate() {
     validate_manifest || return 1
     local blocking=() _ref name _base _rebase _test _integrate _gate _dependency dir
     while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head; do
@@ -946,10 +1228,15 @@ push_integrating() {
         test_sentinel_valid "$dir" "$name" || blocking+=("$name (stale or missing test pass)")
     done < <(gate_records)
     if [[ ${#blocking[@]} -gt 0 ]]; then
-        status "BLOCKED push_integrating: local gate is incomplete"
+        status "BLOCKED local integration gate is incomplete"
         printf '  - %s\n' "${blocking[@]}"
         return 1
     fi
+    status "OK local integration gate is complete"
+}
+
+push_integrating() {
+    validate_local_gate || return 1
 
     local integration_sha
     integration_sha=$(env GIT_PAGER=cat git -C "$MIXXX_MAIN" rev-parse integration)
@@ -1140,6 +1427,7 @@ rebase_merge_test_push() {
     echo "Test logs:        tail -f $TEST_LOG_DIR/<worktree>.log"
 
     rebase_all          || { status "ABORT pipeline: rebase failed"; return 1; }
+    validate_style_all  || { status "ABORT pipeline: pinned clang-format validation failed"; return 1; }
     remerge_integration || { status "ABORT pipeline: transactional remerge failed"; return 1; }
     build_all_tests     || { status "ABORT pipeline: build failed"; return 1; }
     build_integration_binary || { status "ABORT pipeline: integration binary build failed"; return 1; }
@@ -1179,6 +1467,7 @@ quick_integration() {
     trap kill_trap INT TERM
 
     local dir="$MIXXX_MAIN"
+    ensure_build_layout "$dir" integration || return 1
     has_build "$dir" || {
         local cfg_log="$CACHE_DIR/configure-integration.log"
         status "  configure (launch) integration"
@@ -1227,6 +1516,7 @@ sync_gist() {
         ["INTEGRATION.md"]="INTEGRATION.md"
         ["mixxx-milkii-integration-update-branches.sh"]="mixxx-milkii-integration-update-branches.sh"
         ["mixxx-milkii-integration-pre-push.sh"]="mixxx-milkii-integration-pre-push.sh"
+        ["mixxx-milkii-integration-push-changed-throttled.sh"]="mixxx-milkii-integration-push-changed-throttled.sh"
         ["mixxx-milkii-integration-gdb-run.sh"]="mixxx-milkii-integration-gdb-run.sh"
         [".github/workflows/mixxx-milkii-integration-manjaro-release.yml"]="mixxx-milkii-integration-manjaro-release.yml"
         [".github/workflows/mixxx-milkii-integration-auto-promote.yml"]="mixxx-milkii-integration-auto-promote.yml"
@@ -1263,6 +1553,8 @@ DRY_RUN=0
 
 case "${1:-}" in
     --validate-manifest)         validate_manifest ;;
+    --validate-style)            validate_style_all ;;
+    --validate-local-gate)       validate_local_gate ;;
     --rebuild-tests)             rebuild_tests_serial ;;
     --build-all-tests)           build_all_tests ;;
     --run-tests)                 run_tests_serial ;;
@@ -1276,5 +1568,5 @@ case "${1:-}" in
     --rebase-merge-test-push-promote) rebase_merge_test_push_promote; sync_gist || true ;;
     --quick-integration)         quick_integration ;;
     "")                          rebase_all ;;
-    *) echo "Usage: $0 [--validate-manifest | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --push-changed | --push-integrating | --promote-integrated | --sync-gist | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
+    *) echo "Usage: $0 [--validate-manifest | --validate-style | --validate-local-gate | --rebuild-tests | --build-all-tests | --build-integration | --run-tests | --remerge-integration [--dry-run] | --push-changed | --push-integrating | --promote-integrated | --sync-gist | --rebase-merge-test-push | --rebase-merge-test-push-promote | --quick-integration]"; exit 1 ;;
 esac
