@@ -13,6 +13,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 BUILD_DIR="$REPO_ROOT/build"
 CACHE_DIR="${HOME}/.cache/mixxx-integration"
 HOOK_TIMEOUT=3600
+PRIVATE_COMMIT_EMAIL="git@milkmiruku.com"
 BUILD_JOBS=$(( $(nproc) - 2 )); [[ $BUILD_JOBS -lt 1 ]] && BUILD_JOBS=1
 
 manifest_query() {
@@ -232,6 +233,11 @@ for update in "${UPDATES[@]}"; do
             exit 1
         fi
     done
+    if env GIT_PAGER=cat git log --format='%ae%n%ce' \
+            "${infra_base}..${local_oid}" 2>/dev/null | grep -Fxq "$PRIVATE_COMMIT_EMAIL"; then
+        echo "ERROR: commits in ${infra_base}..${local_oid} use the private commit email $PRIVATE_COMMIT_EMAIL; rewrite to the GitHub noreply identity before pushing."
+        exit 1
+    fi
 done
 
 $has_non_delete || exit 0

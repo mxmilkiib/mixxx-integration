@@ -358,7 +358,7 @@ validate_manifest() {
     manifest_query validate-json
     local errors=() ref worktree base _rebase _test _integrate _gate _dependency dir current
     declare -A declared=()
-    while IFS=$'\t' read -r ref worktree base _rebase _test _integrate _gate _dependency _pr_head; do
+    while IFS=$'\t' read -r ref worktree base _rebase _test _integrate _gate _dependency _pr_head _external; do
         declared["$worktree"]=1
         dir="$MIXXX_DEV/$worktree"
         if [[ ! -d "$dir" ]]; then
@@ -451,12 +451,12 @@ test_sentinel_valid() {
 
 test_records() {
     manifest_query branch-records test
-    printf 'integration\tintegration\tupstream/main\tfalse\ttrue\ttrue\ttrue\t-\n'
+    printf 'integration\tintegration\tupstream/main\tfalse\ttrue\ttrue\ttrue\t-\t-\tfalse\n'
 }
 
 gate_records() {
     manifest_query branch-records gate
-    printf 'integration\tintegration\tupstream/main\tfalse\ttrue\ttrue\ttrue\t-\n'
+    printf 'integration\tintegration\tupstream/main\tfalse\ttrue\ttrue\ttrue\t-\t-\tfalse\n'
 }
 
 validate_external_storage() {
@@ -705,7 +705,7 @@ rebase_all() {
     env GIT_PAGER=cat git -C "$MIXXX_MAIN" fetch upstream
 
     local failed=() succeeded=() _ref name base _rebase _test _integrate _gate dependency dir target
-    while IFS=$'\t' read -r _ref name base _rebase _test _integrate _gate dependency _pr_head; do
+    while IFS=$'\t' read -r _ref name base _rebase _test _integrate _gate dependency _pr_head _external; do
         dir="$MIXXX_DEV/$name"
         target="$base"
         [[ "$dependency" != "-" ]] && target="$dependency"
@@ -936,7 +936,7 @@ build_all_tests() {
 
     local dirs=() names=() to_configure=()
     local _ref name _base _rebase _test _integrate _gate _dependency dir
-    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head; do
+    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head _external; do
         if [[ "$name" == "integration" ]]; then dir="$MIXXX_MAIN"; else dir="$MIXXX_DEV/$name"; fi
         dirs+=("$dir")
         names+=("$name")
@@ -1071,7 +1071,7 @@ run_tests_serial() {
 
     local dirs_with_tests=() names_with_tests=() skipped_names=() blocked=()
     local _ref name _base _rebase _test _integrate _gate _dependency dir
-    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head; do
+    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head _external; do
         if [[ "$name" == "integration" ]]; then dir="$MIXXX_MAIN"; else dir="$MIXXX_DEV/$name"; fi
         if is_dirty_tree "$dir"; then
             blocked+=("$name (tracked changes)")
@@ -1145,26 +1145,36 @@ run_tests_serial() {
                     --gtest_filter="$main_filter") >> "$log" 2>&1 &
             fi
             local test_pid=$!
-            local last_count=0 stall_elapsed=0
+            local last_count=0 stall_elapsed=0 last_tick=$t0 suspended_total=0
             while kill -0 "$test_pid" 2>/dev/null; do
                 sleep 30
-                local count elapsed
+                local count elapsed now tick_delta gap
                 count=$(grep -ac 'RUN      ' "$log" 2>/dev/null || true)
                 count=${count:-0}
-                elapsed=$(( $(date +%s) - t0 ))
+                now=$(date +%s)
+                tick_delta=$((now - last_tick))
+                if (( tick_delta > 90 )); then
+                    gap=$((tick_delta - 30))
+                    (( gap < 0 )) && gap=0
+                    t0=$((t0 + gap))
+                    suspended_total=$((suspended_total + gap))
+                    status "  SLEEP-GAP [$idx/$total] $name - ignoring ${gap}s spent asleep or unscheduled"
+                fi
+                last_tick=$now
+                elapsed=$((now - t0))
                 if (( count > last_count )); then
                     last_count=$count; stall_elapsed=0
                 else
                     stall_elapsed=$(( stall_elapsed + 30 ))
                 fi
-                status "  ... [$idx/$total] $name — ${count} tests, ${elapsed}s elapsed"
+                status "  ... [$idx/$total] $name - ${count} tests, ${elapsed}s active elapsed"
                 if (( stall_elapsed >= stall_secs )); then
-                    status "  STALL [$idx/$total] $name — no new test for ${stall_elapsed}s; killing"
+                    status "  STALL [$idx/$total] $name - no new test for ${stall_elapsed}s; killing"
                     kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
                     break
                 fi
                 if (( elapsed >= backstop_secs )); then
-                    status "  TIMEOUT [$idx/$total] $name — exceeded ${backstop_secs}s backstop; killing"
+                    status "  TIMEOUT [$idx/$total] $name - exceeded ${backstop_secs}s active backstop; killing"
                     kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
                     break
                 fi
@@ -1221,7 +1231,7 @@ push_integration() {
 validate_local_gate() {
     validate_manifest || return 1
     local blocking=() _ref name _base _rebase _test _integrate _gate _dependency dir
-    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head; do
+    while IFS=$'\t' read -r _ref name _base _rebase _test _integrate _gate _dependency _pr_head _external; do
         if [[ "$name" == "integration" ]]; then dir="$MIXXX_MAIN"; else dir="$MIXXX_DEV/$name"; fi
         is_dirty_tree "$dir" && blocking+=("$name (tracked changes)")
         build_stamp_valid "$dir" "$name" || blocking+=("$name (stale or missing build)")

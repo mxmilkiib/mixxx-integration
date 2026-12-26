@@ -223,9 +223,15 @@ scan_candidates() {
         else
             dirty="clean"
             worktree_dirty "$dir" && dirty="dirty"
+            local_identity_count=$(env GIT_PAGER=cat git -C "$dir" log \
+                --format='%ae%n%ce' "${base}..HEAD" 2>/dev/null | \
+                awk -v email="$PRIVATE_COMMIT_EMAIL" '$0 == email { count++ } END { print count + 0 }')
             if [[ "$external" == "true" ]]; then
                 classification="external-skip"
                 detail="not-owned"
+            elif (( local_identity_count > 0 )); then
+                classification="private-email"
+                detail="local-range-contains-private-commit-email"
             elif env GIT_PAGER=cat git -C "$dir" rev-parse --verify \
                     "refs/remotes/origin/$push_target" >/dev/null 2>&1; then
                 remote_exists="yes"
@@ -234,9 +240,6 @@ scan_candidates() {
                 origin_pids=$(env GIT_PAGER=cat git -C "$dir" log --no-merges -p \
                     "${base}..origin/${push_target}" 2>/dev/null | \
                     git patch-id --stable 2>/dev/null | awk '{print $1}' | sort)
-                local_identity_count=$(env GIT_PAGER=cat git -C "$dir" log \
-                    --format='%ae%n%ce' "${base}..HEAD" 2>/dev/null | \
-                    awk -v email="$PRIVATE_COMMIT_EMAIL" '$0 == email { count++ } END { print count + 0 }')
                 remote_identity_count=$(env GIT_PAGER=cat git -C "$dir" log \
                     --format='%ae%n%ce' "${base}..origin/${push_target}" 2>/dev/null | \
                     awk -v email="$PRIVATE_COMMIT_EMAIL" '$0 == email { count++ } END { print count + 0 }')
@@ -282,7 +285,7 @@ scan_candidates() {
             external-skip)
                 SCAN_EXTERNAL+=("$name")
                 ;;
-            error)
+            error|private-email)
                 SCAN_ERRORS+=("$name")
                 ;;
         esac
