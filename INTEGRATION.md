@@ -1,7 +1,7 @@
 # Mixxx Multi-PR Dev & Test Build (AI Integration Skill + State)
 
-> Last updated: 2026-12-25
-> URL: <https://gist.github.com/mxmilkiib/5fb35c401736efed47ad7d78268c80b6>
+> Last updated: 2026-12-26
+> URL: <https://github.com/mxmilkiib/mixxx-integration-rework>
 > [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119)
 
 ## Basics
@@ -9,24 +9,13 @@
 - **Purpose**: this living document is a prompt file that includes the rules and procedures, plus state, for an AI skill to manage multiple feature and bugfix branches for the testing and development of Mixxx, as well as a combined/integrated PR test build for dog-fooding changes
   - a script rebases all branches, builds test binaries, and runs the test suite.
   - **Last updated**: The "Last updated" date at the top of this file MUST be updated whenever this file is edited. It MUST remain as only a date.
-  - **Gist sync**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-push-changed-throttled.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be updated and synced to the Gist as the workflow evolves. Machine execution profiles, systemd units, dashboards, CI watchers, storage migration helpers, and incident-specific repair or rollout scripts MUST NOT be added to this gist merely because they exist on the current host.
-
-    ```bash
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename INTEGRATION.md INTEGRATION.md
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-update-branches.sh mixxx-milkii-integration-update-branches.sh
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-pre-push.sh mixxx-milkii-integration-pre-push.sh
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-push-changed-throttled.sh mixxx-milkii-integration-push-changed-throttled.sh
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-gdb-run.sh mixxx-milkii-integration-gdb-run.sh
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-manjaro-release.yml .github/workflows/mixxx-milkii-integration-manjaro-release.yml
-    gh gist edit 5fb35c401736efed47ad7d78268c80b6 --filename mixxx-milkii-integration-auto-promote.yml .github/workflows/mixxx-milkii-integration-auto-promote.yml
-    ```
-
-  - **This instance**: all file prefixes and the gist title currently in this instance MUST refer to user **"Milkii"** (user: change if this is not you)
+  - **Publication**: `INTEGRATION.md` (this file), `mixxx-milkii-integration-update-branches.sh`, `mixxx-milkii-integration-pre-push.sh`, `mixxx-milkii-integration-push-changed-throttled.sh`, `mixxx-milkii-integration-gdb-run.sh`, `.github/workflows/mixxx-milkii-integration-manjaro-release.yml`, and `.github/workflows/mixxx-milkii-integration-auto-promote.yml` MUST be committed on the `integration` branch as the workflow evolves, and meaningful process revisions SHOULD be mirrored to the process repository at <https://github.com/mxmilkiib/mixxx-integration-rework> in logical commits. The first-generation process gist at <https://gist.github.com/mxmilkiib/5fb35c401736efed47ad7d78268c80b6> is retired: it remains frozen as a historical archive of the first-generation process and MUST NOT be updated. Machine execution profiles, systemd units, dashboards, CI watchers, storage migration helpers, and incident-specific repair or rollout scripts MUST NOT be committed to `integration` or published to the process repository merely because they exist on the current host.
+  - **This instance**: all file prefixes and process naming currently in this instance MUST refer to user **"Milkii"** (user: change if this is not you)
   - **Cross-model review**: This document, the scripts, and the branch outline MUST be cross-checked against ground truth by a *different* model from the one that last wrote them, at least every several sessions or whenever a claim in the doc is questionable. Self-review by the authoring model reliably misses its own confabulations — status lines get carried forward, "auto-promoted" gets written for something never observed, dates get copied instead of queried. Anything the checking model cannot verify MUST be marked UNVERIFIED rather than left as an assertion.
     - **Model usage log**: Each model used to write or review this document MUST be recorded below with its first-use date and last-use date. A model's review record breaks when a different model starts being used — the new model gets its own entry. This log is the audit trail for the cross-model requirement.
       - **GLM-5.2 High** — first used: 2026-08-21, last used: 2026-09-03 (writing: manifest PR head fields, Personal Only section, auto gist sync, cross-model review tracking; branch cleanup: mono-waveform-option deletion, waveform-blend-customization deletion, invert-zoom-direction commit; libopenmpt: tracker DSP effect rack refactor, SoundSourceOpenMPT/TrackerEffect tests, PR #15519 closed and superseded by #16921; auto-promote workflow fix: force-update when from-scratch remerge diverges from previous integrated, correcting the fast-forward-only gate that blocked every promotion when upstream/main had moved)
       - **SWE-2 High** — first used: 2026-09-11, last used: 2026-12-01 (rebase conflict resolution: controller-wizard-quick-access dlgpreferences vs upstream #16962, head-split-reverse enginemixer vs upstream mono-mixdown, qml-coreservices ~QmlApplication vs upstream WaveformWidgetFactory teardown; new secondary patch bugfix/2026.09sep.11-qml-coreservices-singleton-lifetime fixing upstream QmlCoreServices dangling-singleton UAF; NewUi smoke-test exclusion; registered six GUI-thread file-I/O branches: four draft PRs #17202/#17208/#17209/#17210 + two local-only bugfixes scannertask-null-global-dtor and batch-track-selection-restore; manifest+outline entries, worktrees created)
-      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-25 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage integration migration; pinned clang-format precheck, exact-sentinel push validation, relocated-build compatibility, and order-sensitive test isolation prepared in the integration infrastructure rework; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits)
+      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-26 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage integration migration; pinned clang-format precheck, exact-sentinel push validation, relocated-build compatibility, and order-sensitive test isolation prepared in the integration infrastructure rework; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits; first-generation process gist retired and publication moved to the process repository)
     - **What to ask**
       - "what's the state of everything?"
       - "does the manifest and the outline match the current state?"
@@ -45,7 +34,7 @@ The integration process MUST separate machine-independent semantics from the hos
 
 | Layer | Scope | Publication rule |
 | --- | --- | --- |
-| Universal process specification | Branch tiers, manifest semantics, dependency-ordered rebasing, transactional remerge, exact build/test sentinels, style and privacy gates, strict CI promotion, and exact-SHA authorization | Committed on `integration` and synced to the process gist |
+| Universal process specification | Branch tiers, manifest semantics, dependency-ordered rebasing, transactional remerge, exact build/test sentinels, style and privacy gates, strict CI promotion, and exact-SHA authorization | Committed on `integration` and published to the process repository |
 | Integration instance state | This fork's branch inventory, bases, dependencies, merge order, test exclusions, order-sensitive tests, workflow identities, and source pins | Embedded in the authoritative manifest in this machine-independent document |
 | Machine execution profile | Host-local build/state placement, optional external-storage validation, resource policy, service supervision, and reboot behaviour | User-local configuration only; MUST NOT be committed or published as universal process |
 | Incident and operator tooling | Dashboards, CI watchers, storage migration, temporary sentinel hooks, one-off repair supervisors, and troubleshooting helpers | Local runbooks or state only; MUST NOT be added to `infrastructure_files` merely because the current host uses them |
@@ -195,7 +184,7 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - **Build artifact placement**: The universal process requires only one writable persistent build directory per managed worktree. That directory MAY be an ordinary local directory or a symlink. Build artifacts, exact sentinels, logs, and status state MUST be writable and persistent for the duration of validation, but their physical location is a machine-profile concern rather than an integration invariant.
   - **Optional external-storage profile**: When `MIXXX_INTEGRATION_EXTERNAL_MOUNT` is set, the integration scripts enforce that host's stricter layout: managed `build` entries are symlinks below the configured external build root, while cache, test-log, and status paths are exact symlinks into the configured external state root. `MIXXX_INTEGRATION_EXTERNAL_UUID` and `MIXXX_INTEGRATION_EXTERNAL_FSTYPE` are optional host-specific constraints. A real local build directory is invalid only while such a strict external profile is active; it is a valid universal-process layout otherwise.
   - **Relocated-build source links**: When an external or otherwise relocated build layout is active, Qt-generated files can contain source-relative includes. Each relocated `<build-parent>/src` symlink MUST point back to the logical worktree's `src` directory so those relative includes keep resolving when Ninja runs through the physical build path. The integration script and pre-push hook maintain this link; it is build plumbing, not source content.
-  - **Machine execution profile**: Host-local defaults MAY be supplied by `$MIXXX_INTEGRATION_CONFIG`, defaulting to `~/.config/mixxx-integration/config.sh`, or by direct environment variables; direct environment variables take precedence over the file. Supported path variables are `MIXXX_INTEGRATION_CACHE_DIR`, `MIXXX_INTEGRATION_TEST_LOG_DIR`, `MIXXX_INTEGRATION_STATUS_FILE`, `MIXXX_INTEGRATION_EXTERNAL_MOUNT`, `MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT`, and `MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT`; optional validation variables are `MIXXX_INTEGRATION_EXTERNAL_UUID` and `MIXXX_INTEGRATION_EXTERNAL_FSTYPE`. This file is machine-local state and MUST NOT be committed to `integration`, added to `infrastructure_files`, or synced to the process gist.
+  - **Machine execution profile**: Host-local defaults MAY be supplied by `$MIXXX_INTEGRATION_CONFIG`, defaulting to `~/.config/mixxx-integration/config.sh`, or by direct environment variables; direct environment variables take precedence over the file. Supported path variables are `MIXXX_INTEGRATION_CACHE_DIR`, `MIXXX_INTEGRATION_TEST_LOG_DIR`, `MIXXX_INTEGRATION_STATUS_FILE`, `MIXXX_INTEGRATION_EXTERNAL_MOUNT`, `MIXXX_INTEGRATION_EXTERNAL_STATE_ROOT`, and `MIXXX_INTEGRATION_EXTERNAL_BUILD_ROOT`; optional validation variables are `MIXXX_INTEGRATION_EXTERNAL_UUID` and `MIXXX_INTEGRATION_EXTERNAL_FSTYPE`. This file is machine-local state and MUST NOT be committed to `integration`, added to `infrastructure_files`, or published to the process repository.
 - **Main sync**: The project repo MUST maintain a `main` branch that is synced with `mixxxdj/mixxx` main. `origin/main` MUST be kept as a fast-forward mirror of `upstream/main` — run `git push --no-verify origin main` after every `git fetch upstream && git merge upstream/main` on `main`.
   - **Main read-only**: The `main` branch MUST NOT receive any local commits — not INTEGRATION.md updates, not patches, nothing. All commits go on `integration` or a worktree branch. Any stray commits on `main` MUST be removed by force-pushing the clean `upstream/main` tip.
   - **Dev location**: All individual branch development SHOULD be done using the `mixxx-dev` worktree directory
@@ -363,7 +352,7 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - Update the top `Last updated` date, outline summary counts, per-branch rebased/updated dates derived from commands, unresolved conflicts, review state, and CI/package status.
   - MUST NOT copy dates or success claims from an older revision. Anything not verified from Git, GitHub, or a test artifact is `UNVERIFIED`.
   - If worktree participation, merge order, a base, dependency, exclusion, infrastructure path, workflow identity, or package source changed, the manifest MUST be updated first and `--validate-manifest` rerun.
-  - Sync every listed integration file to the Gist. `--rebase-merge-test-push` and `--rebase-merge-test-push-promote` call `sync_gist` automatically after a successful run; `--sync-gist` syncs on demand. Local edits are not deployed automation, and Gist upload is not Git branch deployment.
+  - Local edits are not deployed automation until they are committed on `integration` and the branch is pushed. Meaningful process revisions SHOULD then be mirrored to the process repository in logical commits. The retired first-generation gist MUST NOT be updated.
 - **Merge Order**: for Overlapping Source Files
   - Some active branches modify the same source files. Their authoritative `merge_order` values MUST preserve these relationships; filesystem order is irrelevant and MUST NOT control merges:
     - **`src/waveform/renderers/waveformoverviewrenderer.cpp` and `.h`** — 5 branches touch these:
@@ -503,18 +492,17 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
 | `--push-integrating` | Recheck every `gate: true` branch and the combined tree, then force-with-lease the exact `integration` SHA to `integrating` |
 | `--promote-integrated` | Poll only the declared push workflow for exact `origin/integrating`, require success and an unchanged ref, then update `integrated` (force-update when diverged) |
 | `--validate-repair-candidate` | Validate that a strict-CI repair candidate contains only the explicitly approved file delta relative to the full-SHA `MIXXX_REPAIR_PREVIOUS_INTEGRATION` and includes any `MIXXX_REPAIR_REQUIRED_COMMITS`; never push |
-| `--rebase-merge-test-push` | Run the complete local pipeline; every phase is fatal; syncs Gist after success |
-| `--rebase-merge-test-push-promote` | Run the local pipeline, wait for exact-SHA CI, promote after success; syncs Gist after success |
+| `--rebase-merge-test-push` | Run the complete local pipeline; every phase is fatal |
+| `--rebase-merge-test-push-promote` | Run the local pipeline, wait for exact-SHA CI, promote after success |
 | `--quick-integration` | Rebase, transactional remerge, build `mixxx-test` and `mixxx` for the integration tree only; skip local tests and all remote operations (push, CI, promotion). Use for fast iteration when one only needs a runnable integration binary |
-| `--sync-gist` | Sync every infrastructure file to the Gist on demand; non-fatal on failure |
 
 ### Runtime State
 
-- `~/.cache/mixxx-integration/<name>.built`: `<HEAD> <mixxx-test mtime> <CMakeCache hash> <linked-library metadata hash> <manifest hash>`.
-- `~/.cache/mixxx-integration/<name>.tested`: the same signature followed by `pass` or `fail`.
-- `~/.cache/mixxx-integration/tests-passed`: combined integration SHA, manifest hash, and passing-tree count for audit only; per-tree sentinels remain authoritative.
-- `/tmp/mixxx-integration-status`: append-only phase and branch progress for `tail -f`.
-- `/tmp/mixxx-test-logs/<name>.log`: latest complete output for each test tree.
+- `$MIXXX_INTEGRATION_CACHE_DIR/<name>.built` (default `~/.cache/mixxx-integration`): `<HEAD> <mixxx-test mtime> <CMakeCache hash> <linked-library metadata hash> <manifest hash>`.
+- `$MIXXX_INTEGRATION_CACHE_DIR/<name>.tested`: the same signature followed by `pass` or `fail`.
+- `$MIXXX_INTEGRATION_CACHE_DIR/tests-passed`: combined integration SHA, manifest hash, and passing-tree count for audit only; per-tree sentinels remain authoritative.
+- `$MIXXX_INTEGRATION_STATUS_FILE` (default `/tmp/mixxx-integration-status`): append-only phase and branch progress for `tail -f`.
+- `$MIXXX_INTEGRATION_TEST_LOG_DIR/<name>.log` (default `/tmp/mixxx-test-logs`): latest complete output for each test tree.
 - **Disk usage** (measured 2026-10-07): `~/src/mixxx-dev` ≈ 189 GiB total; `integration/` worktree ≈ 8.0 GiB (`build/` ≈ 4.2 GiB of that). The dominant cost is per-branch worktrees each carrying their own `build/` dir — prune worktrees of merged/dropped branches to reclaim.
 
 ### GDB Helper Details
