@@ -6,6 +6,7 @@ After=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+Environment=MIXXX_INTEGRATION_EPISODE_UNIT=%n
 ExecStart=%h/.local/share/mixxx-integration/bin/integration-supervise %i
 Restart=on-abnormal
 RestartSec=30s

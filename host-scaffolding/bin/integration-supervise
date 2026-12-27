@@ -24,4 +24,17 @@ if [[ ! -x "$supervise" ]]; then
     exit 1
 fi
 
-exec "$supervise" "${@:2}"
+rc=0
+"$supervise" "${@:2}" || rc=$?
+
+# Episode lifecycle: once the success marker exists the episode is complete,
+# so retire the invoking unit. Incomplete episodes stay enabled and therefore
+# resume across reboots; failures stay enabled for deliberate human restart.
+# Set MIXXX_INTEGRATION_EPISODE_RETIRE=no to keep a completed unit enabled.
+if [[ -f "$MIXXX_INTEGRATION_STATE_DIR/$job/success" \
+    && "${MIXXX_INTEGRATION_EPISODE_RETIRE:-yes}" != "no" \
+    && -n "${MIXXX_INTEGRATION_EPISODE_UNIT:-}" ]]; then
+    systemctl --user disable "$MIXXX_INTEGRATION_EPISODE_UNIT" >/dev/null 2>&1 || true
+fi
+
+exit "$rc"

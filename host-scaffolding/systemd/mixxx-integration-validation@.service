@@ -6,6 +6,7 @@ After=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=-%h/.config/mixxx-integration/config.sh
+Environment=MIXXX_INTEGRATION_EPISODE_UNIT=%n
 ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=block --why=Mixxx-integration-exact-validation %h/.local/share/mixxx-integration/bin/integration-supervise %i
 Restart=no
 TimeoutStartSec=0
