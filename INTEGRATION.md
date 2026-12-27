@@ -53,7 +53,7 @@ The integration process MUST separate machine-independent semantics from the hos
 | `~/.config/mixxx-integration/config.sh` or environment variables | Machine execution profile | Supplies host-local cache, log, status, build-root, and optional external-storage settings |
 | systemd user units, tmux dashboard scripts, CI watcher scripts | Machine operations tooling | Supervise or display the process on one host; they do not define integration semantics |
 | storage bootstrap/migration scripts | Machine migration tooling | Move this host's builds and state to a selected storage layout; not part of normal integration |
-| temporary sentinel-aware hooks, isolated-test drivers, repair supervisors, narrow-delta validators | Incident or rollout tooling | Validate a specific migration or repair episode; retire or keep locally after the episode rather than publishing as universal process |
+| temporary sentinel-aware hooks, isolated-test drivers, repair supervisors, narrow-delta validators | Incident or rollout tooling | Validate a specific migration or repair episode; retire or keep locally after the episode rather than publishing as universal process. Episode systemd units SHOULD self-retire on completion: the scaffolding supervisor disables the invoking unit once the episode success marker exists, so completed episodes never start at later boots while incomplete ones still resume across reboots |
 
 The universal scripts MUST run without external storage. A host MAY opt into stricter external-storage validation through its machine execution profile. Incident tooling MAY hard-code incident-specific paths only when it is explicitly local and is not represented as part of the universal process.
 

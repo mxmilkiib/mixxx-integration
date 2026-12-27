@@ -58,4 +58,20 @@ systemctl --user start mixxx-integration-ci-watch@12345678901.service
 
 These units supervise user-provided scripts. They do not encode or bypass the universal process gates: exact validation, explicit authorization, privacy checks, and promotion rules remain in the core integration scripts.
 
+## Episode lifecycle
+
+Episode units are incident or rollout tooling: each exists to validate one migration, repair, or deployment episode and then stop existing in practice. The lifecycle rules are:
+
+- an episode supervisor writes `<state-dir>/<job>/success` only when the episode is fully complete, and writes `failed` when human inspection is required
+- when the success marker exists, `integration-supervise` disables the invoking unit (named through `MIXXX_INTEGRATION_EPISODE_UNIT`, which the templates populate with `%n`). Completed episodes therefore never zombie-start at later boots
+- incomplete episodes stay enabled and resume across reboots; failed episodes stay enabled for deliberate human restart after inspection
+- `MIXXX_INTEGRATION_EPISODE_RETIRE=no` keeps a completed unit enabled for episodes that intentionally repeat
+- retirement disables but never deletes: unit files, state directories, markers, and logs remain for archaeology
+
+The practical test: after an episode completes, `systemctl --user list-unit-files` should show the unit `disabled`, and `is-active` should be `inactive` rather than `failed`. A `failed` state on a completed episode means the unit was still enabled at a boot where its environment was unavailable, which is exactly what retirement prevents.
+
+## Boot-time inhibitor limitation
+
+`systemd-inhibit --mode=block` requires polkit authorization, and at boot there is no active user session to grant it: inhibitor-wrapped units fail within milliseconds when started by `default.target` before login. Hosts that need boot-time validation autostart must install a polkit rule granting the user the `org.freedesktop.login1.inhibit-block` action unconditionally, or accept manual/session-time starts. The episode units otherwise resume correctly: supervisor checkpoint markers mean a restart skips completed phases, and exact sentinels mean passed validations are never repeated.
+
 > AI-generated scaffolding documentation ends here.
