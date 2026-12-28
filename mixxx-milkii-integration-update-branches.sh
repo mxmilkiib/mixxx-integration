@@ -1180,6 +1180,133 @@ build_integration_binary() {
 # Passing sentinels are valid only while their corresponding build signature is
 # unchanged; dirty trees and missing build stamps are blocking.
 
+# test_tree_exact <dir> <name> <idx> <total>
+# Runs one tree's order-sensitive and main suites with stall/backstop
+# supervision, writes the exact pass/fail sentinel, and records the outcome in
+# $TEST_LOG_DIR/<name>.result for the parent orchestrator. Each invocation is
+# state-isolated through a per-tree --settingsPath, so concurrent invocations
+# for different trees cannot collide over application state. Designed to be
+# safe to run backgrounded; it never mutates orchestrator state directly.
+test_tree_exact() {
+    local dir="$1" name="$2" idx="$3" total="$4"
+    local log="$TEST_LOG_DIR/${name}.log" stall_secs=180 backstop_secs=3600 t0
+    local main_filter test_rc=0 isolated_test first_output=true
+    local settings_dir="$TEST_LOG_DIR/settings/$name"
+    main_filter=$(negative_test_filter)
+    t0=$(date +%s)
+    status "test [$idx/$total] $name (log: $log)"
+
+    # Fresh per-tree application state. The guard constrains removal to the
+    # dedicated settings namespace and refuses empty or rootish expansions.
+    case "$settings_dir" in
+        "$TEST_LOG_DIR/settings/"?*)
+            rm -rf "$settings_dir" ;;
+        *)
+            status "  FAIL [$idx/$total] $name - unsafe settings dir: $settings_dir"
+            printf '%s\n' "${name}:0:fail" > "$TEST_LOG_DIR/${name}.result"
+            return 1 ;;
+    esac
+    mkdir -p "$settings_dir"
+
+    # Key-notation tests mutate process-global state. Keep declared victim tests
+    # in separate processes until the upstream test-isolation fix has landed.
+    for isolated_test in "${ORDER_SENSITIVE_TESTS[@]}"; do
+        local list_output list_rc
+        set +e
+        list_output=$(cd "$dir/build" && ./mixxx-test \
+            --settingsPath "$settings_dir" \
+            --gtest_list_tests --gtest_filter="$isolated_test" 2>&1)
+        list_rc=$?
+        set -e
+        if [[ $list_rc -ne 0 ]] || ! grep -q '^  ' <<< "$list_output"; then
+            printf '%s\n' "$list_output" > "$log"
+            status "  FAIL [$idx/$total] $name - order-sensitive test absent or listing failed: $isolated_test"
+            test_rc=1
+            break
+        fi
+        set +e
+        if $first_output; then
+            (cd "$dir/build" && timeout 120 ./mixxx-test \
+                --settingsPath "$settings_dir" \
+                --gtest_filter="$isolated_test") > "$log" 2>&1
+            test_rc=$?
+        else
+            (cd "$dir/build" && timeout 120 ./mixxx-test \
+                --settingsPath "$settings_dir" \
+                --gtest_filter="$isolated_test") >> "$log" 2>&1
+            test_rc=$?
+        fi
+        set -e
+        first_output=false
+        if [[ $test_rc -ne 0 ]]; then
+            status "  FAIL [$idx/$total] $name - isolated $isolated_test failed"
+            break
+        fi
+    done
+
+    if [[ $test_rc -eq 0 ]]; then
+        if $first_output; then
+            (cd "$dir/build" && ./mixxx-test \
+                --settingsPath "$settings_dir" \
+                --gtest_filter="$main_filter") > "$log" 2>&1 &
+        else
+            (cd "$dir/build" && ./mixxx-test \
+                --settingsPath "$settings_dir" \
+                --gtest_filter="$main_filter") >> "$log" 2>&1 &
+        fi
+        local test_pid=$!
+        local last_count=0 stall_elapsed=0 last_tick=$t0 suspended_total=0
+        while kill -0 "$test_pid" 2>/dev/null; do
+            sleep 30
+            local count elapsed now tick_delta gap
+            count=$(grep -ac 'RUN      ' "$log" 2>/dev/null || true)
+            count=${count:-0}
+            now=$(date +%s)
+            tick_delta=$((now - last_tick))
+            if (( tick_delta > 90 )); then
+                gap=$((tick_delta - 30))
+                (( gap < 0 )) && gap=0
+                t0=$((t0 + gap))
+                suspended_total=$((suspended_total + gap))
+                status "  SLEEP-GAP [$idx/$total] $name - ignoring ${gap}s spent asleep or unscheduled"
+            fi
+            last_tick=$now
+            elapsed=$((now - t0))
+            if (( count > last_count )); then
+                last_count=$count; stall_elapsed=0
+            else
+                stall_elapsed=$(( stall_elapsed + 30 ))
+            fi
+            status "  ... [$idx/$total] $name - ${count} tests, ${elapsed}s active elapsed"
+            if (( stall_elapsed >= stall_secs )); then
+                status "  STALL [$idx/$total] $name - no new test for ${stall_elapsed}s; killing"
+                kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+                break
+            fi
+            if (( elapsed >= backstop_secs )); then
+                status "  TIMEOUT [$idx/$total] $name - exceeded ${backstop_secs}s active backstop; killing"
+                kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
+                break
+            fi
+        done
+        wait "$test_pid" || test_rc=$?
+    fi
+    local elapsed signature
+    elapsed=$(( $(date +%s) - t0 ))
+    if [[ $test_rc -eq 0 ]]; then
+        signature=$(build_signature "$dir")
+        printf '%s pass\n' "$signature" > "$CACHE_DIR/${name}.tested"
+        status "  PASS [$idx/$total] $name (${elapsed}s)"
+        printf '%s\n' "${name}:${elapsed}:pass" > "$TEST_LOG_DIR/${name}.result"
+        return 0
+    fi
+    signature=$(build_signature "$dir" 2>/dev/null || echo "unknown unknown unknown unknown $MANIFEST_HASH")
+    printf '%s fail\n' "$signature" > "$CACHE_DIR/${name}.tested"
+    status "  FAIL [$idx/$total] $name (${elapsed}s, see $log)"
+    printf '%s\n' "${name}:${elapsed}:fail" > "$TEST_LOG_DIR/${name}.result"
+    return 1
+}
+
 run_tests_serial() {
     _T_TEST_START=$(date +%s)
     validate_manifest || return 1
@@ -1210,111 +1337,47 @@ run_tests_serial() {
 
     local total=${#dirs_with_tests[@]} passed=() failed=() idx=0 _i
     status "PHASE run_tests_serial ($total to run, ${#skipped_names[@]} current)"
+    local parallel="${MIXXX_INTEGRATION_TEST_PARALLEL:-1}"
+    case "$parallel" in
+        ''|*[!0-9]*) parallel=1 ;;
+    esac
+    (( parallel < 1 )) && parallel=1
+    if (( parallel > 1 )); then
+        status "parallel testing enabled: $parallel concurrent lanes, per-tree --settingsPath isolation"
+    fi
+    idx=0
+    local running=0
     for _i in "${!dirs_with_tests[@]}"; do
         dir="${dirs_with_tests[$_i]}"; name="${names_with_tests[$_i]}"
         (( idx++ )) || true
-        local log="$TEST_LOG_DIR/${name}.log" stall_secs=180 backstop_secs=3600 t0
-        local main_filter test_rc=0 isolated_test first_output=true
-        main_filter=$(negative_test_filter)
-        t0=$(date +%s)
-        status "test [$idx/$total] $name (log: $log)"
-
-        # Key-notation tests mutate process-global state. Keep declared victim tests
-        # in separate processes until the upstream test-isolation fix has landed.
-        for isolated_test in "${ORDER_SENSITIVE_TESTS[@]}"; do
-            local list_output list_rc
-            set +e
-            list_output=$(cd "$dir/build" && ./mixxx-test \
-                --gtest_list_tests --gtest_filter="$isolated_test" 2>&1)
-            list_rc=$?
-            set -e
-            if [[ $list_rc -ne 0 ]] || ! grep -q '^  ' <<< "$list_output"; then
-                printf '%s\n' "$list_output" > "$log"
-                status "  FAIL [$idx/$total] $name - order-sensitive test absent or listing failed: $isolated_test"
-                test_rc=1
-                break
-            fi
-            set +e
-            if $first_output; then
-                (cd "$dir/build" && timeout 120 ./mixxx-test \
-                    --gtest_filter="$isolated_test") > "$log" 2>&1
-                test_rc=$?
-            else
-                (cd "$dir/build" && timeout 120 ./mixxx-test \
-                    --gtest_filter="$isolated_test") >> "$log" 2>&1
-                test_rc=$?
-            fi
-            set -e
-            first_output=false
-            if [[ $test_rc -ne 0 ]]; then
-                status "  FAIL [$idx/$total] $name - isolated $isolated_test failed"
-                break
-            fi
-        done
-
-        if [[ $test_rc -eq 0 ]]; then
-            if $first_output; then
-                (cd "$dir/build" && ./mixxx-test \
-                    --gtest_filter="$main_filter") > "$log" 2>&1 &
-            else
-                (cd "$dir/build" && ./mixxx-test \
-                    --gtest_filter="$main_filter") >> "$log" 2>&1 &
-            fi
-            local test_pid=$!
-            local last_count=0 stall_elapsed=0 last_tick=$t0 suspended_total=0
-            while kill -0 "$test_pid" 2>/dev/null; do
-                sleep 30
-                local count elapsed now tick_delta gap
-                count=$(grep -ac 'RUN      ' "$log" 2>/dev/null || true)
-                count=${count:-0}
-                now=$(date +%s)
-                tick_delta=$((now - last_tick))
-                if (( tick_delta > 90 )); then
-                    gap=$((tick_delta - 30))
-                    (( gap < 0 )) && gap=0
-                    t0=$((t0 + gap))
-                    suspended_total=$((suspended_total + gap))
-                    status "  SLEEP-GAP [$idx/$total] $name - ignoring ${gap}s spent asleep or unscheduled"
-                fi
-                last_tick=$now
-                elapsed=$((now - t0))
-                if (( count > last_count )); then
-                    last_count=$count; stall_elapsed=0
-                else
-                    stall_elapsed=$(( stall_elapsed + 30 ))
-                fi
-                status "  ... [$idx/$total] $name - ${count} tests, ${elapsed}s active elapsed"
-                if (( stall_elapsed >= stall_secs )); then
-                    status "  STALL [$idx/$total] $name - no new test for ${stall_elapsed}s; killing"
-                    kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
-                    break
-                fi
-                if (( elapsed >= backstop_secs )); then
-                    status "  TIMEOUT [$idx/$total] $name - exceeded ${backstop_secs}s active backstop; killing"
-                    kill "$test_pid" 2>/dev/null; sleep 5; kill -9 "$test_pid" 2>/dev/null || true
-                    break
-                fi
-            done
-            wait "$test_pid" || test_rc=$?
+        rm -f "$TEST_LOG_DIR/${name}.result"
+        test_tree_exact "$dir" "$name" "$idx" "$total" &
+        running=$(( running + 1 ))
+        if (( running >= parallel )); then
+            wait -n || true
+            running=$(( running - 1 ))
         fi
-        local elapsed signature
-        elapsed=$(( $(date +%s) - t0 ))
-        if [[ $test_rc -eq 0 ]]; then
-            signature=$(build_signature "$dir")
-            printf '%s pass\n' "$signature" > "$CACHE_DIR/${name}.tested"
-            status "  PASS [$idx/$total] $name (${elapsed}s)"
-            passed+=("$name")
-            _TEST_RESULTS+=("${name}:${elapsed}:pass")
-        else
-            signature=$(build_signature "$dir" 2>/dev/null || echo "unknown unknown unknown unknown $MANIFEST_HASH")
-            printf '%s fail\n' "$signature" > "$CACHE_DIR/${name}.tested"
-            status "  FAIL [$idx/$total] $name (${elapsed}s, see $log)"
-            failed+=("$name")
-            _TEST_RESULTS+=("${name}:${elapsed}:fail")
-        fi
-        [[ $(( idx % 5 )) -eq 0 ]] && sys_stats
-        eta_line "$idx" "$total" "$(( $(date +%s) - _T_TEST_START ))" "test"
     done
+    wait || true
+
+    # harvest lane result records into the orchestrator result model
+    for _i in "${!names_with_tests[@]}"; do
+        name="${names_with_tests[$_i]}"
+        local result_file="$TEST_LOG_DIR/${name}.result" outcome
+        if [[ -f "$result_file" ]]; then
+            outcome=$(cat "$result_file")
+        else
+            outcome="${name}:0:fail"
+            status "  FAIL $name - missing result record; treating as failure"
+        fi
+        _TEST_RESULTS+=("$outcome")
+        case "$outcome" in
+            *:pass) passed+=("$name") ;;
+            *) failed+=("$name") ;;
+        esac
+    done
+    sys_stats
+    eta_line "$total" "$total" "$(( $(date +%s) - _T_TEST_START ))" "test"
     _T_TEST_END=$(date +%s)
     trap - INT TERM
 
