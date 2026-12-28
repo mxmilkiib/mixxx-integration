@@ -407,6 +407,8 @@ jobs:
             - This is an unsigned personal integration build for testing
             - Tests ran serially with exclusions declared in `INTEGRATION.md`
             - Dependencies are resolved by pacman
+            - The large installed size (~740 MiB) is deliberate: this is a `RelWithDebInfo` build packaged with `!strip`, so the binary carries full debug symbols for meaningful crash backtraces during validation dogfooding. It is not comparable to the stripped official Arch package
+            - The attached `.deb`, `.AppImage`, and `.flatpak` files are the strict-CI builds of the same exact commit, copied from CI artifacts into this release for permanence
           files: |
             ${{ env.PACKAGE_FILE }}
             ${{ env.CHECKSUM_FILE }}
@@ -466,13 +468,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p artifacts dist
+          mkdir -p dist
           # Linux deliverables only: the Debian package, the AppImage, and the
           # release flatpak bundles. Debug flatpaks are deliberately excluded.
+          # These artifacts are raw files rather than zip archives, so
+          # `gh run download` fails extracting them; the artifact zip endpoint
+          # streams the raw bytes instead.
           mapfile -t wanted < <(gh api \
             "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
             --paginate \
-            --jq '.artifacts[] | select(.expired == false) | .name' \
+            --jq '.artifacts[] | select(.expired == false) | "\(.id)\t\(.name)"' \
             | grep -E '(\.deb$|\.AppImage$|\.flatpak$)' \
             | grep -v 'Debug')
           if [[ ${#wanted[@]} -eq 0 ]]; then
@@ -480,10 +485,26 @@ jobs:
               exit 1
           fi
           printf 'attaching artifacts:\n' >&2
-          printf '  %s\n' "${wanted[@]}" >&2
-          for artifact in "${wanted[@]}"; do
-              gh run download "$RUN_ID" --name "$artifact" --dir "artifacts/$artifact"
-              find "artifacts/$artifact" -type f -exec cp -t dist {} +
+          printf '  %s\n' "${wanted[@]##*$'\t'}" >&2
+          for entry in "${wanted[@]}"; do
+              id="${entry%%$'\t'*}"
+              name="${entry##*$'\t'}"
+              out="dist/$name"
+              ok=0
+              for attempt in 1 2 3; do
+                  if gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$id/zip" > "$out" \
+                      && [[ -s "$out" ]]; then
+                      ok=1
+                      break
+                  fi
+                  echo "artifact $name download attempt $attempt failed; retrying" >&2
+                  rm -f "$out"
+                  sleep 5
+              done
+              if [[ "$ok" != 1 ]]; then
+                  echo "artifact $name failed to download after 3 attempts" >&2
+                  exit 1
+              fi
           done
           ls -la dist
 
