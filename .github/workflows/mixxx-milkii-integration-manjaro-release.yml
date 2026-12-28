@@ -408,7 +408,7 @@ jobs:
             - Tests ran serially with exclusions declared in `INTEGRATION.md`
             - Dependencies are resolved by pacman
             - The package is an unstripped `RelWithDebInfo` build: full debug symbols are retained so that crashes yield meaningful backtraces, and those symbols account for most of the ~740 MiB installed size
-            - The attached `.deb`, `.AppImage`, and `.flatpak` files are the strict-CI builds of the same exact commit, copied from CI artifacts into this release for permanence
+            - The attached `.deb`, `.AppImage`, and `.flatpak` files are the strict-CI builds of the same exact commit, copied from CI artifacts into this release for permanence, and are untested
           files: |
             ${{ env.PACKAGE_FILE }}
             ${{ env.CHECKSUM_FILE }}
