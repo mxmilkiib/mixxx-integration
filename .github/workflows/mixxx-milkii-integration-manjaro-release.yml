@@ -92,6 +92,8 @@ jobs:
     name: Build exact integrated package
     needs: manifest
     runs-on: ubuntu-24.04
+    outputs:
+      release_tag: mixxx-milkiib-integrated-${{ steps.git-describe.outputs.timestamp }}-${{ steps.git-describe.outputs.short_sha }}
     container:
       image: ${{ needs.manifest.outputs.container }}
     env:
@@ -420,3 +422,82 @@ jobs:
         with:
           path: /ccache
           key: ccache-manjaro-${{ needs.manifest.outputs.expected_sha }}
+
+  ci-artifacts:
+    name: Attach strict-CI packages to the release
+    needs: [manifest, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: "Resolve the exact successful strict-CI run"
+        id: ci-run
+        env:
+          EXPECTED_SHA: ${{ needs.manifest.outputs.expected_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The strict gate is a successful conclusion of the manifest CI
+          # workflow on the exact integrated SHA. Several runs can exist for
+          # one SHA after re-runs; gh returns the most recent first.
+          run_id=$(gh run list \
+            --workflow develop.yml \
+            --commit "$EXPECTED_SHA" \
+            --status success \
+            --limit 5 \
+            --json databaseId,headSha \
+            --jq '.[0].databaseId')
+          if [[ -z "$run_id" || "$run_id" == "null" ]]; then
+              echo "no successful strict-CI run found for $EXPECTED_SHA" >&2
+              exit 1
+          fi
+          head_sha=$(gh run view "$run_id" --json headSha --jq .headSha)
+          if [[ "$head_sha" != "$EXPECTED_SHA" ]]; then
+              echo "strict-CI run $run_id head $head_sha is not exact $EXPECTED_SHA" >&2
+              exit 1
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "strict-CI run: $run_id"
+
+      - name: "Download release-worthy CI artifacts"
+        env:
+          RUN_ID: ${{ steps.ci-run.outputs.run_id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts dist
+          # Linux deliverables only: the Debian package, the AppImage, and the
+          # release flatpak bundles. Debug flatpaks are deliberately excluded.
+          mapfile -t wanted < <(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
+            --paginate \
+            --jq '.artifacts[] | select(.expired == false) | .name' \
+            | grep -E '(\.deb$|\.AppImage$|\.flatpak$)' \
+            | grep -v 'Debug')
+          if [[ ${#wanted[@]} -eq 0 ]]; then
+              echo "no release-worthy artifacts found on strict-CI run $RUN_ID" >&2
+              exit 1
+          fi
+          printf 'attaching artifacts:\n' >&2
+          printf '  %s\n' "${wanted[@]}" >&2
+          for artifact in "${wanted[@]}"; do
+              gh run download "$RUN_ID" --name "$artifact" --dir "artifacts/$artifact"
+              find "artifacts/$artifact" -type f -exec cp -t dist {} +
+          done
+          ls -la dist
+
+      - name: "Upload packages to the prerelease"
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+              echo "nothing collected for release upload" >&2
+              exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          echo "::notice title=CI packages attached::${#files[@]} files added to $RELEASE_TAG"
