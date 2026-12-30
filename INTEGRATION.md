@@ -1,6 +1,6 @@
 # Mixxx Multi-PR Dev & Test Build (AI Integration Skill + State)
 
-> Last updated: 2026-12-26
+> Last updated: 2026-12-30
 > URL: <https://github.com/mxmilkiib/mixxx-integration>
 > [RFC 2119](https://datatracker.ietf.org/doc/html/rfc2119)
 
@@ -15,7 +15,7 @@
     - **Model usage log**: Each model used to write or review this document MUST be recorded below with its first-use date and last-use date. A model's review record breaks when a different model starts being used — the new model gets its own entry. This log is the audit trail for the cross-model requirement.
       - **GLM-5.2 High** — first used: 2026-08-21, last used: 2026-09-03 (writing: manifest PR head fields, Personal Only section, auto gist sync, cross-model review tracking; branch cleanup: mono-waveform-option deletion, waveform-blend-customization deletion, invert-zoom-direction commit; libopenmpt: tracker DSP effect rack refactor, SoundSourceOpenMPT/TrackerEffect tests, PR #15519 closed and superseded by #16921; auto-promote workflow fix: force-update when from-scratch remerge diverges from previous integrated, correcting the fast-forward-only gate that blocked every promotion when upstream/main had moved)
       - **SWE-2 High** — first used: 2026-09-11, last used: 2026-12-01 (rebase conflict resolution: controller-wizard-quick-access dlgpreferences vs upstream #16962, head-split-reverse enginemixer vs upstream mono-mixdown, qml-coreservices ~QmlApplication vs upstream WaveformWidgetFactory teardown; new secondary patch bugfix/2026.09sep.11-qml-coreservices-singleton-lifetime fixing upstream QmlCoreServices dangling-singleton UAF; NewUi smoke-test exclusion; registered six GUI-thread file-I/O branches: four draft PRs #17202/#17208/#17209/#17210 + two local-only bugfixes scannertask-null-global-dtor and batch-track-selection-restore; manifest+outline entries, worktrees created)
-      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-26 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage integration migration; pinned clang-format precheck, exact-sentinel push validation, relocated-build compatibility, and order-sensitive test isolation prepared in the integration infrastructure rework; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits; first-generation process gist retired and publication moved to the process repository)
+      - **SWE-2.1 Max** - first used: 2026-12-18, last used: 2026-12-30 (manifest/outline update: PR #17065 merged into upstream/2.6 and later propagated to upstream/main; marked inactive pending worktree pruning; dependency-ordered rebase metadata refreshed; external-storage integration migration; pinned clang-format precheck, exact-sentinel push validation, relocated-build compatibility, and order-sensitive test isolation prepared in the integration infrastructure rework; GitHub noreply author-identity requirement recorded and historical branch identities rewritten with tree-preserving metadata-only commits; first-generation process gist retired and publication moved to the process repository; hotcue label player-proxy branch registered and legacy UTF-8 control stack archived; star-rating color property branch registered and integrated)
     - **What to ask**
       - "what's the state of everything?"
       - "does the manifest and the outline match the current state?"
@@ -80,8 +80,9 @@ The JSON block below is the single source of truth for integration automation. T
     "dependencies": []
   },
   "branches": [
-    {"ref": "feature/2025.10oct.08-utf8-string-controls", "worktree": "2025.10oct.08-utf8-string-controls", "integrate": true, "gate": true, "merge_order": 10},
-    {"ref": "feature/2025.09sep.25-hotcue-labelling", "worktree": "2025.09sep.25-hotcue-labelling", "integrate": true, "gate": true, "dependencies": ["feature/2025.10oct.08-utf8-string-controls"], "merge_order": 20},
+    {"ref": "feature/2026.12dec.28-js-hotcue-labels", "worktree": "2026.12dec.28-js-hotcue-labels", "integrate": true, "gate": true, "merge_order": 10},
+    {"ref": "feature/2025.10oct.08-utf8-string-controls", "worktree": "2025.10oct.08-utf8-string-controls", "rebase": false, "test": false, "integrate": false, "gate": false},
+    {"ref": "feature/2025.09sep.25-hotcue-labelling", "worktree": "2025.09sep.25-hotcue-labelling", "rebase": false, "test": false, "integrate": false, "gate": false, "dependencies": ["feature/2025.10oct.08-utf8-string-controls"]},
     {"ref": "feature/2025.10oct.14-waveform-hotcue-label-options", "worktree": "2025.10oct.14-waveform-hotcue-label-options", "rebase": false, "test": false, "integrate": false, "gate": false, "dependencies": ["feature/2025.10oct.08-utf8-string-controls"]},
     {"ref": "feature/2025.10oct.20-hotcues-on-overview-waveform", "worktree": "2025.10oct.20-hotcues-on-overview-waveform", "integrate": true, "gate": true, "merge_order": 40, "pr": 15514, "pr_head": "feature/hotcues-on-overview-waveform", "issue": 14994},
     {"ref": "feature/2026.08aug.28-library-overview-minute-markers", "worktree": "2026.08aug.28-library-overview-minute-markers", "integrate": true, "gate": true, "dependencies": ["feature/2025.10oct.20-hotcues-on-overview-waveform"], "merge_order": 41, "pr": 16967},
@@ -120,7 +121,8 @@ The JSON block below is the single source of truth for integration automation. T
     {"ref": "feature/2026.08aug.23-deere-hotcue-count-selector", "worktree": "2026.08aug.23-deere-hotcue-count-selector", "rebase": false, "test": false, "pr": 16932},
     {"ref": "feature/2026.08aug.23-register-middle-side-button-events", "worktree": "2026.08aug.23-register-middle-side-button-events", "rebase": false, "test": false},
     {"ref": "feature/2026.08aug.23-register-middle-wheel-scroll", "worktree": "2026.08aug.23-register-middle-wheel-scroll", "rebase": false, "test": false, "dependencies": ["feature/2026.08aug.23-register-middle-side-button-events"]},
-    {"ref": "latenight-16-hotcues-test", "worktree": "2026.08aug.24-latenight-16-hotcues-test", "rebase": false, "test": false}
+    {"ref": "latenight-16-hotcues-test", "worktree": "2026.08aug.24-latenight-16-hotcues-test", "rebase": false, "test": false},
+    {"ref": "feature/2026.12dec.30-star-rating-color-property", "worktree": "2026.12dec.29-star-rating-color-property", "integrate": true, "gate": true, "merge_order": 330}
   ],
   "test_exclusions": [],
   "order_sensitive_tests": ["TrackMetadataExportTest.keepWithespaceKey"],
@@ -435,10 +437,11 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
     - A normal human push to `integrated` triggers packaging.
     - Automatic promotion explicitly calls `workflow_dispatch` with `expected_sha`; GitHub suppresses downstream push workflows for changes made with `GITHUB_TOKEN`.
     - Manual dispatch MUST use the exact current `integrated` SHA. The manifest job checks out that SHA and compares it with `refs/heads/integrated`; selecting another branch MUST NOT change the packaged source.
-  - **Manifest job**: A small Ubuntu job checks out `expected_sha`, confirms the remote `integrated` ref still equals it, parses this document, and exports the container digest, test regex, and every external URL/commit. The build job consumes those outputs; workflow actions themselves are pinned to full commits in the workflow file.
+  - **Manifest job**: A small Ubuntu job checks out `expected_sha`, confirms the remote `integrated` ref still equals it, parses this document, and exports the container digest, test regex, shared UTC timestamp, release tag, CI workflow filename, package filenames, and every external URL/commit. The build, release, and artifact jobs consume those outputs; workflow actions themselves are pinned to full commits in the workflow file.
   - **Build environment**:
     - Runner: `ubuntu-24.04`; build container: the digest-pinned `package_sources.container`, without `--privileged`.
-    - `pacman -Syu` intentionally follows current rolling Manjaro packages, so source inputs are pinned but repository binaries are not bit-for-bit reproducible.
+    - The build job is a fixed matrix over Manjaro `stable` and `unstable`. Each leg writes the matching branch into the container mirrorlist before the first package sync.
+    - `pacman -Syyu` intentionally follows current rolling Manjaro packages for the selected branch, so source inputs are pinned but repository binaries are not bit-for-bit reproducible.
     - Base tools: `base-devel`, Git, CMake, Ninja, and ccache. Mixxx dependencies include protobuf, vamp-plugin-sdk, chromaprint, libid3tag, rubberband, soundtouch, LAME, Ogg/Vorbis, MAD, MP4v2, FAAD2, Opus, WavPack, libshout, libsndfile, PortMidi, PortAudio, SQLite, UPower, Lilv, libebur128, libopenmpt, Qt 6 modules, Microsoft GSL, hidapi, FFmpeg, FFTW, FLAC, GLU, PipeWire/JACK, libusb, jsoncpp, GoogleTest, and GoogleMock.
     - A non-root `builder` runs both `makepkg` operations and has no sudo permission. The workflow installs completed packages as root in a separate step.
   - **Pinned AUR dependency**:
@@ -447,18 +450,24 @@ JSON array order is the rebase/dependency order. `merge_order` is separately aut
   - **CMake configuration**:
     - `CMAKE_BUILD_TYPE=RelWithDebInfo`, `QT6=ON`, `QML=ON`, `BULK=ON`, `FFMPEG=ON`, `LOCALECOMPARE=ON`, `MAD=ON`, `MODPLUG=OFF`, `OPENMPT=ON`, `WAVPACK=ON`, `BATTERY=ON`, `BROADCAST=ON`, `DOWNLOAD_MANUAL=ON`, `HID=ON`, `KEYFINDER=ON`, `LILV=ON`, `OPUS=ON`, `QTKEYCHAIN=ON`, and `VINYLCONTROL=ON`.
     - User udev-rule installation is disabled; warnings and debug assertions are non-fatal for packaging. C and C++ both use ccache.
-    - Cache path `/ccache`, 5 GB limit, `hash_dir=false`, exact-SHA save key, and prefix restore fallback.
+    - Cache path `/ccache`, 5 GB limit, `hash_dir=false`, branch-and-exact-SHA save key, and branch-specific prefix restore fallback.
   - **Tests**: CTest uses a 45-second per-test timeout, `--parallel 1`, failure output, and exactly the manifest exclusions. Parallel compilation is MAY; parallel tests MUST NOT.
   - **Pinned personal resources**:
     - Deere-Redo, Launchpad Pro MK3, Akai MPD218, and Korg nanoKONTROL2 repositories are checked out detached at their manifest commits and verified before selected files are copied into staging.
+    - The Launchpad Pro MK3 pin still contains the old UTF-8 string-control calls as of 2026-12-28. The user-profile script has migrated to the player proxy API; update the package pin only after that controller repository migration is committed and pushed.
     - Changing a pin MUST review the old-to-new commit diff, change this manifest, and allow the manifest hash to invalidate prior local test sentinels.
   - **Package construction**:
     - CMake installs into a staging `DESTDIR`. Runtime linked libraries are mapped to owning packages with `ldd` and `pacman -Qo`; runtime-loaded plugins not visible to `ldd` remain covered by the explicit dependency installation above.
-    - Generated identity: `pkgname=mixxx-milkiib-integrated-manjaro`, `pkgver=<major.minor>_<UTC timestamp>_<short SHA>`, `pkgrel=1`, `arch=('x86_64')`, `conflicts=('mixxx' 'mixxx-git')`, `provides=('mixxx')`, and unstripped debug symbols.
-    - The staged `/usr/local` tree is relocated into the package's `/usr` tree. A package build failure MUST be fatal; no release MUST be created.
+    - Generated identity: `pkgname=mixxx-milkiib-integrated-manjaro`, `pkgver=<major.minor>_<UTC timestamp>_<short SHA>_<Manjaro branch>`, `pkgrel=1`, `arch=('x86_64')`, `conflicts=('mixxx' 'mixxx-git')`, `provides=('mixxx')`, and unstripped debug symbols.
+    - The staged `/usr/local` tree is relocated into the package's `/usr` tree. A package build failure MUST be fatal. The release job runs only after both matrix legs succeed, so a failed stable or unstable build prevents the combined release.
   - **Release and provenance**:
-    - Pre-release tag: `mixxx-milkiib-integrated-<UTC timestamp>-<short SHA>`. The release remains explicitly unsigned and intended for personal integration testing.
-    - Attachments are the package, its SHA-256 file, and a provenance file recording exact Mixxx SHA, `git describe`, container digest, AUR commit, skin commit, and controller commits.
+    - Pre-release tag: `mixxx-milkiib-integrated-<UTC timestamp>-<short SHA>`. One combined release carries both branch packages and remains explicitly unsigned and intended for personal integration testing.
+    - Initial attachments are the stable and unstable packages, their SHA-256 files, and their provenance files. Each provenance file records the exact Mixxx SHA, `git describe`, Manjaro branch, container digest, AUR commit, skin commit, and controller commits. The release job verifies the expected files and checksums before publishing.
+    - The generated release body places an asset guide before the install instructions, explaining the Manjaro stable/unstable packages and strict-CI Linux platform artifacts.
+  - **Strict-CI artifact attachment**:
+    - After the combined prerelease exists, the `ci-artifacts` job resolves the newest successful run of the manifest-declared `ci_workflow` for the same exact SHA, verifies its head SHA, and copies unexpired `.deb`, `.AppImage`, and non-debug `.flatpak` artifacts into that prerelease with `--clobber`.
+    - The build workflow uploads these artifacts with `archive: false`; despite its name, the artifact `zip` endpoint streams the raw file bytes. Windows, macOS, Android, and Flatpak debug artifacts are not attached in the current configuration.
+    - A missing or failed artifact copy is fatal to the packaging workflow, but MUST NOT trigger deletion of the already-created prerelease.
   - **Concurrency**: Newer packaging cancels an older in-progress package build. This intentionally keeps only the newest daily-driver package when promotions arrive quickly. Packaging remains asynchronous after promotion; inspect it with `gh run list --workflow mixxx-milkii-integration-manjaro-release.yml --repo mxmilkiib/mixxx`.
   - **Retention**: The workflow does not prune old prereleases or tags. Deleting either MUST be a separate destructive operation requiring explicit permission.
 - **Worktree Branch Hygiene**
@@ -588,16 +597,16 @@ Branch naming convention: feature/YYYY.MMmon.DD-thing-descriptive-title
 ## Branch Dependencies
 
 ```text
-utf8-string-controls (PERSONAL_ONLY)
-├── hotcue-labelling (PERSONAL_ONLY)
-└── hotcue-label-options (PERSONAL_ONLY)
+utf8-string-controls (ARCHIVED, superseded by js-hotcue-labels)
+├── hotcue-labelling (ARCHIVED)
+└── hotcue-label-options (ARCHIVED)
 ```
 
-Branches with dependencies on personal-only branches cannot be submitted upstream as-is. They MUST be refactored to remove the dependency or the dependency MUST be upstreamed first.
+`feature/2026.12dec.28-js-hotcue-labels` has no dependency on the archived UTF-8 control stack. Branches with dependencies on personal-only branches cannot be submitted upstream as-is. They MUST be refactored to remove the dependency or the dependency MUST be upstreamed first.
 
 ## Branch and Integration Status Outline
 
-**Summary** (verified 2026-12-22; each branch counted once): 7 changes-addressed · 6 review-required · 4 draft · 2 changes-requested-open · 2 schema-excluded · 9 local-only/abandoned/archived · 3 personal-only · 2 secondary patches · 2 external-testing · 12 merged/resolved upstream · 0 untracked WIP worktree
+**Summary** (verified 2026-12-30): 32 integrated branches in the authoritative manifest. `feature/2026.12dec.28-js-hotcue-labels` and `feature/2026.12dec.30-star-rating-color-property` are integrated; the three legacy UTF-8 hotcue-label branches are archived. Detailed status counts are UNVERIFIED pending a full outline audit.
 
 - 🔴 **Awaiting Review from Others**
   - none
@@ -605,8 +614,8 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [x] **feature/restore-last-library-selection** - [#15460](https://github.com/mixxxdj/mixxx/pull/15460) - CHANGES_ADDRESSED
     - Worktree: `~/src/mixxx-dev/2025.10oct.20-restore-last-library-selection/` (dir is dated, branch ref is not — branch matches the PR head, so pushes land correctly)
     - Issue: [#10125](https://github.com/mixxxdj/mixxx/issues/10125) (OPEN)
-    - Created: 2025-10-08, Last comment: 2026-08-08 (mxmilkiib), Last review: 2025-11-17 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-22, Updated: 2026-09-11
-    - Local HEAD 57aa59b4f5 · origin/PR head e322da90bd — rebased-only since last push, patch identical, nothing to push
+    - Created: 2025-10-08, Last comment: 2026-08-08 (mxmilkiib), Last review: 2025-11-17 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-28, Updated: 2026-09-11
+    - Local HEAD ca329d0da1 · origin/PR head e322da90bd — rebased onto `upstream/main` with the playlist-import `library.cpp` conflict resolved; patch ID changed, push deferred
     - Next: Redone as two commits, confirmed working — awaiting re-review; mxmilkiib left update comment 2026-08-08
     - Specifics:
       - ~~Separate commits for changes~~ done - 4 commits with explanations
@@ -621,7 +630,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes
   - [x] **feature/2025.11nov.16-playback-position-control** - [#15617](https://github.com/mixxxdj/mixxx/pull/15617) - DRAFT - CHANGES_ADDRESSED
     - Issue: [#14288](https://github.com/mixxxdj/mixxx/issues/14288) (OPEN)
-    - Created: 2025-11-16, Last comment: 2026-02-09 (mxmilkiib), Last review: 2026-05-15 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-16, Last comment: 2026-02-09 (mxmilkiib), Last review: 2026-05-15 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await re-review — ronso0 CHANGES_REQUESTED (2026-05-15) recorded as addressed 2026-05-26, but no comment or push is visible on the PR after 2026-02-09 and `reviewDecision` is still CHANGES_REQUESTED — UNVERIFIED, confirm before treating as addressed; CI failures are pre-existing flaky (Flatpak aarch64 network timeout, macOS x64 BeatsTranslateTest SEGFAULT — unrelated to our changes)
     - Specifics:
       - daschuer (Feb 9): "this feature already exists" (pref option) — clarified: pref has no CO for runtime control
@@ -630,7 +639,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: no
   - [x] **feature/2025.11nov.04-controller-wizard-quick-access** - [#15577](https://github.com/mixxxdj/mixxx/pull/15577) - CHANGES_ADDRESSED
     - Issue: [#12262](https://github.com/mixxxdj/mixxx/issues/12262) (OPEN)
-    - Created: 2025-11-04, Last comment: 2026-02-18 (mxmilkiib), Last review: 2025-11-16 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-04, Last comment: 2026-02-18 (mxmilkiib), Last review: 2025-11-16 (ronso0, CHANGES_REQUESTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Note: rebased with wmainmenubar.cpp/h conflict resolved (Controller+KeyboardEventFilter both included)
     - Rebase conflict resolved 2026-09-11: upstream #16962 added `showSoundHardwareInputPage()` where this branch adds `openControllerLearningWizard()` in `dlgpreferences.cpp/.h` — kept both; pushed to PR head
     - Next: Awaiting re-review — ronso0 CHANGES_REQUESTED (Nov 16) addressed Feb 18; fix-learning-wizard folded in Feb 22 (ffc28f8)
@@ -641,14 +650,14 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes
   - [x] **feature/2025.11nov.05-hide-unenabled-controllers** - [#15580](https://github.com/mixxxdj/mixxx/pull/15580) - CHANGES_ADDRESSED
     - Issue: [#14275](https://github.com/mixxxdj/mixxx/issues/14275) (OPEN)
-    - Created: 2025-11-05, Last comment: 2026-08-03 (mxmilkiib), Last review: 2025-11-17 (ronso0, COMMENTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-05, Last comment: 2026-08-03 (mxmilkiib), Last review: 2025-11-17 (ronso0, COMMENTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Awaiting re-review — ronso0 Nov 17 feedback addressed Feb 28: removed redundant null checks, confirmed rename already done; GitHub `reviewDecision` is REVIEW_REQUIRED (no outstanding change request)
     - Specifics:
       - ~~Rename "unenabled" to "disabled" everywhere — config keys, function names, and UI text (ronso0)~~ done
       - ~~Remove unnecessary null checks on tree items — always valid post-construction (ronso0)~~ done
     - Tested?: yes
   - [x] **feature/2026.02feb.26-waveform-menu-order** - [#16046](https://github.com/mixxxdj/mixxx/pull/16046) - CHANGES_ADDRESSED
-    - Created: 2026-02-26, Last comment: none (no issue comments), Last review: 2026-05-26 (daschuer, CHANGES_REQUESTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2026-02-26, Last comment: none (no issue comments), Last review: 2026-05-26 (daschuer, CHANGES_REQUESTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await re-review — addressed daschuer: removed lambda + alphabetical sort; order now set via `kValues` in `waveformwidgettype.h`
     - Specifics:
       - Reorders `kValues` in `WaveformWidgetType`: Simple, Filtered, HSV, RGB, Stacked, VSyncTest
@@ -658,7 +667,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [x] **feature/2025.10oct.21-stacked-overview-waveform** - [#15516](https://github.com/mixxxdj/mixxx/pull/15516) - DRAFT - CHANGES_ADDRESSED
     - **PR head repointed** 2026-08-21: fork branch `feature/stacked-overview-waveform` force-pushed to match the dated ref. The manifest declares `pr_head` so `--push-changed` keeps them in sync going forward.
     - Issue: [#13265](https://github.com/mixxxdj/mixxx/issues/13265) (OPEN)
-    - Created: 2025-10-21, Last comment: 2026-02-17 (mxmilkiib), Last review: 2025-11-01 (mxmilkiib, COMMENTED), Rebased: 2026-12-22 (local ref only), Updated: 2026-09-11
+    - Created: 2025-10-21, Last comment: 2026-02-17 (mxmilkiib), Last review: 2025-11-01 (mxmilkiib, COMMENTED), Rebased: 2026-12-28 (local ref only), Updated: 2026-09-11
     - Next: Repoint the PR head — push the dated branch to `origin/feature/stacked-overview-waveform` after reviewing the diff, or close and reopen from the current ref. Then re-request review to unstale; no new reviewer feedback since the naming comment (Feb 17).
     - Specifics:
       - ~~Remove redundant Stacked HSV and Stacked LMH renderers~~ done
@@ -678,14 +687,14 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Sets `SignalStacked{Low,Mid,High}Color` in Deere (hue-rotated primaries); inert until #17190 lands
     - Tested?: yes (automated — both QmlSkins params pass)
   - [x] **bugfix/2026.05may.01-fix-timer-test-potmeter-clamping** — upstream test bug
-    - Created: 2026-05-01, Rebased: 2026-12-22, Updated: 2026-12-01
+    - Created: 2026-05-01, Rebased: 2026-12-28, Updated: 2026-12-01
     - No PR (upstream or fork) exists — the "Next" below has been outstanding since 2026-05-01
     - coTimerId ControlPotmeter max=50 clamped QTimer IDs (10000+ in full suite); replaced with ControlObject
     - **Upstream landed the same fix** (seen in 2026-12-01 rebase): `m_pCoTimerId` is now `ControlObject` on upstream/main with an explanatory comment — the clamping defect is RESOLVED upstream. Branch reduced to a 1-line residual `m_pCoTimerId->set(0.0)` SetUp reset; candidate for RESOLVED retirement.
     - **All test exclusions removed 2026-12-01** — verified via in-process runs of every previously excluded suite (see Test Exclusion Rationale); no state poisoning remains
     - Next: retire branch as RESOLVED, or open upstream PR only if the `set(0.0)` reset is judged worth keeping
   - [x] **bugfix/2026.02feb.21-hid-init-race-on-enumeration**
-    - Created: 2026-02-21, Rebased: 2026-12-22, Updated: 2026-09-11, Last comment: 2026-11-21 (matthewslaney), Last review: 2026-11-07 (JoergAtGithub, CHANGES_REQUESTED)
+    - Created: 2026-02-21, Rebased: 2026-12-28, Updated: 2026-09-11, Last comment: 2026-11-21 (matthewslaney), Last review: 2026-11-07 (JoergAtGithub, CHANGES_REQUESTED)
     - Note: originally tracked as residual from midi-makeinputhandler (#16003, merged upstream 2026-06-18) — stands alone
     - PR: [#16838](https://github.com/mixxxdj/mixxx/pull/16838) — CHANGES_REQUESTED, opened 2026-08-04
     - Next: Rework per review — JoergAtGithub (Nov 7): "Serializing is not the right fix"; argues the real bug is Linux hidraw enumeration returning duplicate device handles. matthewslaney (Nov 21): reproduced on macOS arm64 (7 HID controllers, malloc freelist corruption in pooled `fetchReportDescriptorInBackground` threads), so not hidraw-specific; identified two further overlap sites — `HidController::open()` on the controller thread vs other fetches (plus its `hid_error(nullptr)` global-string reads), and `HidEnumerator::queryDevices()`/`~HidEnumerator()` `hid_enumerate()`/`hid_exit()` — proposed one shared `hidApiMutex()` in `hiddevice.h` (commit `49bd3ad9ce` on their fork), offered to PR it against our branch. Kept integrated meanwhile — it still guards the daily-driver crash path
@@ -700,7 +709,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
 - 🐛 **BUG FIXES - Open PRs (REVIEW_REQUIRED)**
   - [x] **bugfix/2026.02feb.19-textured-waveform-fbo-resize** - [#16010](https://github.com/mixxxdj/mixxx/pull/16010) - REVIEW_REQUIRED
     - Worktree: `~/src/mixxx-dev/2026.02feb.19-textured-waveform-fbo-resize/` (created 2026-08-20)
-    - Created: 2026-02-19, Last comment: 2026-05-21 (stale-bot), Last review: none, Rebased: 2026-12-22, Updated: 2026-12-01
+    - Created: 2026-02-19, Last comment: 2026-05-21 (stale-bot), Last review: none, Rebased: 2026-12-28, Updated: 2026-12-01
     - Rebase conflict resolved 2026-12-01: upstream renamed `m_waveformRenderer` → `m_pWaveformRenderer`; kept deferral logic with new names
     - Next: Await review
     - Specifics:
@@ -708,7 +717,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes
   - [x] **bugfix/2026.02feb.19-openglwindow-resize-repaint** - [#16012](https://github.com/mixxxdj/mixxx/pull/16012) - DRAFT - REVIEW_REQUIRED
     - Worktree: `~/src/mixxx-dev/2026.02feb.19-openglwindow-resize-repaint/` (created 2026-08-20)
-    - Created: 2026-02-19, Last comment: 2026-05-21 (stale-bot), Last review: none, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2026-02-19, Last comment: 2026-05-21 (stale-bot), Last review: none, Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await review
     - Specifics:
       - Restores m_dirty flag: defers extra paintGL+swapBuffers from resizeGL to next vsync
@@ -717,7 +726,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
 - 🟡 **NEW FEATURES - Open PRs (REVIEW_REQUIRED)**
   - [x] **draft/2026.10oct.02-async-track-metadata-export** - [#17210](https://github.com/mixxxdj/mixxx/pull/17210) - DRAFT
     - Issue: [#17213](https://github.com/mixxxdj/mixxx/issues/17213) (OPEN)
-    - Created: 2026-10-02, Last comment: 2026-10-24 (ronso0), Last review: none, Rebased: 2026-12-22, Updated: 2026-10-03
+    - Created: 2026-10-02, Last comment: 2026-10-24 (ronso0), Last review: none, Rebased: 2026-12-28, Updated: 2026-10-03
     - Worktree: `~/src/mixxx-dev/bench-pr4-export/`
     - Next: Address ronso0's caveats, real-DJ test, flip to ready
     - Specifics:
@@ -728,7 +737,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes (benchmarked 2026-10-03)
   - [x] **draft/2026.10oct.02-skip-tag-reparse-synchronized-tracks** - [#17202](https://github.com/mixxxdj/mixxx/pull/17202) - DRAFT
     - Issue: [#17213](https://github.com/mixxxdj/mixxx/issues/17213) (OPEN)
-    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-22, Updated: 2026-10-02
+    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-28, Updated: 2026-10-02
     - Worktree: `~/src/mixxx-dev/bench-pr1-skip-reparse/`
     - Next: Real-DJ test, flip to ready
     - Specifics:
@@ -737,7 +746,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes (891 tests, benchmarked 2026-10-03)
   - [x] **draft/2026.10oct.02-canonical-dir-location-cache** - [#17208](https://github.com/mixxxdj/mixxx/pull/17208) - DRAFT
     - Issue: [#17213](https://github.com/mixxxdj/mixxx/issues/17213) (OPEN)
-    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-22, Updated: 2026-10-02
+    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-28, Updated: 2026-10-02
     - Worktree: `~/src/mixxx-dev/bench-pr2-canonical/`
     - Next: Real-DJ test, flip to ready
     - Specifics:
@@ -747,7 +756,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: yes (FileInfo/TrackRef/GlobalTrackCache/TrackDAO/DirectoryDAO/LibraryScanner tests)
   - [x] **draft/2026.10oct.02-defer-track-file-sync-to-analyzer** - [#17209](https://github.com/mixxxdj/mixxx/pull/17209) - DRAFT
     - Issue: [#17213](https://github.com/mixxxdj/mixxx/issues/17213) (OPEN)
-    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-22, Updated: 2026-10-02
+    - Created: 2026-10-02, Last comment: none, Last review: none, Rebased: 2026-12-28, Updated: 2026-10-02
     - Worktree: `~/src/mixxx-dev/bench-pr3-defer/`
     - Next: Real-DJ test, flip to ready
     - Specifics:
@@ -755,7 +764,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
       - Measured: `openat` on /media 355 → 166 alone, 355 → 1 with full series
     - Tested?: yes (benchmarked 2026-10-03)
   - [x] **feature/2025.11nov.05-deere-waveform-zoom-deck-colors** - [#16874](https://github.com/mixxxdj/mixxx/pull/16874) - REVIEW_REQUIRED
-    - Created: 2025-11-05, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-05, Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await review
     - Specifics:
       - Sets WaveformZoomContainer background to DeckBackgroundColor (was hardcoded #333333)
@@ -764,7 +773,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
       - Deere-only change, 5 files, 4 insertions / 4 deletions
     - Tested?: yes (2026-08-10)
   - [x] **feature/2026.05may.03-extend-waveform-zoom-range** — No PR yet
-    - Created: 2026-05-03, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2026-05-03, Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Test, then open upstream PR
     - Specifics:
       - Extends `s_waveformMinZoom` from 1.0 → 0.5 (allows 200% zoom-in, twice as detailed)
@@ -774,7 +783,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: no
   - [x] **feature/2026.02feb.20-simple-waveform-top-and-overview** - [#16021](https://github.com/mixxxdj/mixxx/pull/16021) - CHANGES_REQUESTED
     - Issue: [#16020](https://github.com/mixxxdj/mixxx/issues/16020) (OPEN)
-    - Created: 2026-02-20, Last comment: 2026-05-28 (mxmilkiib, stale-bot reset), Last review: 2026-05-29 (daschuer, CHANGES_REQUESTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2026-02-20, Last comment: 2026-05-28 (mxmilkiib, stale-bot reset), Last review: 2026-05-29 (daschuer, CHANGES_REQUESTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Address daschuer upgrade-path issue — RGB selected before update becomes Simple after; default should remain RGB; likely combobox position stored instead of enum value
     - Specifics:
       - Adds Simple as an overview waveform type (amplitude envelope, signal color, stereo mirrored)
@@ -801,7 +810,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
       - 7 files, 230 insertions / 18 deletions across `overviewcache.cpp/.h`, `overviewdelegate.cpp/.h`, `dlgprefwaveform.cpp/.h`, `dlgprefwaveformdlg.ui`
     - Tested?: yes (2026-08-22)
   - [x] **feature/2026.08aug.08-waveform-invert-zoom-direction** - [#16928](https://github.com/mixxxdj/mixxx/pull/16928) - REVIEW_REQUIRED
-    - Created: 2026-08-08, Last comment: none, Last review: none, Rebased: 2026-12-22, Updated: 2026-12-01
+    - Created: 2026-08-08, Last comment: none, Last review: none, Rebased: 2026-12-28, Updated: 2026-12-01
     - Rebase conflict resolved 2026-12-01: upstream renamed `m_waveformWidget` → `m_pWaveformWidget` and reflowed lines; kept invert logic with new names
     - Next: Await review
     - Specifics:
@@ -810,7 +819,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [x] **feature/2025.10oct.21-replace-libmodplug-with-libopenmpt** - [#16921](https://github.com/mixxxdj/mixxx/pull/16921) - REVIEW_REQUIRED
     - Supersedes [#15519](https://github.com/mixxxdj/mixxx/pull/15519) (CLOSED 2026-08-22)
     - Issue: [#9862](https://github.com/mixxxdj/mixxx/issues/9862) (OPEN)
-    - Created: 2025-10-25, Last comment: none, Last review: none, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-10-25, Last comment: none, Last review: none, Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await review on #16921 — rebased branch pushed 2026-09-11 (patch-ids changed vs remote)
     - Specifics:
       - Tracker DSP moved from SoundSource decoder to native built-in effect (`org.mixxx.effects.trackerdsp`) per daschuer architecture feedback
@@ -826,17 +835,19 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [x] **feature/2025.10oct.20-hotcues-on-overview-waveform** - [#15514](https://github.com/mixxxdj/mixxx/pull/15514) - DRAFT - REVIEW_REQUIRED
     - **PR head repointed** 2026-08-21: fork branch `feature/hotcues-on-overview-waveform` force-pushed to match the dated ref. The manifest declares `pr_head` so `--push-changed` keeps them in sync going forward.
     - **Branch rewritten** 2026-08-28: minute markers split out into `feature/2026.08aug.28-library-overview-minute-markers`; this branch now contains hotcue rendering only, squashed to 1 commit
+    - **Branch extended** 2026-12-30: cue changes now invalidate cached library overview pixmaps immediately
     - Issue: [#14994](https://github.com/mixxxdj/mixxx/issues/14994) (OPEN)
-    - Created: 2025-10-20, Last comment: 2026-01-19 (stale-bot), Last review: 2025-10-20 (ronso0, COMMENTED), Rebased: 2026-12-22, Updated: 2026-08-28
+    - Created: 2025-10-20, Last comment: 2026-01-19 (stale-bot), Last review: 2025-10-20 (ronso0, COMMENTED), Rebased: 2026-12-28, Updated: 2026-12-30
     - Next: Repoint the PR head to the dated ref, which also rebases it; await review
     - Specifics:
       - Hotcue rendering only (minute markers moved to separate branch)
       - OverviewCache API changed from TrackId to TrackPointer to access cue points and duration
       - Hotcues drawn as contrasting border + bright fill lines, matching deck overview style
-    - Tested?: no
+      - Cue changes invalidate cached library overviews without requiring a track reload
+    - Tested?: yes (unit tests plus human integration test of immediate hotcue overview updates)
   - [x] **feature/2025.11nov.17-deere-channel-mute-buttons** - [#15624](https://github.com/mixxxdj/mixxx/pull/15624) - DRAFT - REVIEW_REQUIRED
     - Issue: [#15623](https://github.com/mixxxdj/mixxx/issues/15623) (OPEN)
-    - Created: 2025-11-17, Last comment: 2026-02-23 (ronso0), Last review: none, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-17, Last comment: 2026-02-23 (ronso0), Last review: none, Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: On hold - marked as DRAFT by ronso0
     - Specifics:
       - Marked as DRAFT by ronso0 (Feb 9)
@@ -858,7 +869,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [x] **feature/2026.03mar.09-head-split-reverse** - [#16137](https://github.com/mixxxdj/mixxx/pull/16137) - EXTERNAL
     - Author: yashrajpurohit7 · PR head: `feature/head-split-reverse` (on contributor's fork)
     - Issue: [#14821](https://github.com/mixxxdj/mixxx/issues/14821)
-    - Created: 2026-08-25 (local cherry-pick), PR opened: 2026-03-09, Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2026-08-25 (local cherry-pick), PR opened: 2026-03-09, Rebased: 2026-12-28, Updated: 2026-09-11
     - Rebase conflict resolved 2026-09-11: upstream added `else if (m_pMainMonoMixdown)` clause in `processHeadphones` (#17057-era mono mixdown); kept the branch's `reversed` swap logic plus upstream's clause
     - Local ref is a cherry-pick of the PR's single commit rebased onto `upstream/main` for integration dogfooding
     - Next: Monitor upstream PR for review feedback or merge; rebuild integration when the PR updates
@@ -869,7 +880,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: no
   - [x] **feature/2026.05may.31-waveform-zoom-controlpotmeter** - [#12387](https://github.com/mixxxdj/mixxx/pull/12387) - EXTERNAL
     - Author: ronso0 · PR head: `waveform-zoom-controlpotmeter` (on contributor's fork)
-    - Created: 2026-08-25 (local cherry-pick), PR opened: 2023-12-02, Rebased: 2026-12-22, Updated: 2026-08-25
+    - Created: 2026-08-25 (local cherry-pick), PR opened: 2023-12-02, Rebased: 2026-12-28, Updated: 2026-08-25
     - Local ref is a cherry-pick of the PR's single commit rebased onto `upstream/main` for integration dogfooding
     - Next: Monitor upstream PR for review feedback or merge; rebuild integration when the PR updates
     - Specifics:
@@ -882,7 +893,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
   - [ ] **feature/2025.10oct.17-library-column-hotcue-count** - [#15462](https://github.com/mixxxdj/mixxx/pull/15462) - REVIEW_REQUIRED
     - **PR head repointed** 2026-08-21: fork branch `feature/library-column-hotcue-count` force-pushed to match the dated ref. The manifest declares `pr_head` so `--push-changed` keeps them in sync going forward.
     - Issue: [#15461](https://github.com/mixxxdj/mixxx/issues/15461) (CLOSED 2025-11-16 as DUPLICATE — the driving issue is gone; decide whether the PR still has a home before spending more on it)
-    - Created: 2025-10-17, Last comment: 2026-01-17 (stale-bot), Last review: none, Rebased: 2026-12-22 (local ref only), Updated: 2026-09-11
+    - Created: 2025-10-17, Last comment: 2026-01-17 (stale-bot), Last review: none, Rebased: 2026-12-28 (local ref only), Updated: 2026-09-11
     - Next: Resolve the head mismatch and the closed-issue question before touching the schema work
     - Specifics:
       - PR marked stale (Jan 17 2026) — needs activity to unstale
@@ -895,7 +906,7 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
     - Tested?: no
   - [ ] **feature/2025.11nov.16-catalogue-number-column** - [#15616](https://github.com/mixxxdj/mixxx/pull/15616) - REVIEW_REQUIRED
     - Issue: [#12583](https://github.com/mixxxdj/mixxx/issues/12583) (OPEN)
-    - Created: 2025-11-16, Last comment: none (no issue comments), Last review: 2026-02-15 (mxmilkiib, COMMENTED), Rebased: 2026-12-22, Updated: 2026-09-11
+    - Created: 2025-11-16, Last comment: none (no issue comments), Last review: 2026-02-15 (mxmilkiib, COMMENTED), Rebased: 2026-12-28, Updated: 2026-09-11
     - Next: Await review
     - Specifics:
       - acolombier left review comment 2026-02-14; replied 2026-02-15
@@ -904,25 +915,45 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
       - Uses MusicBrainz Picard tag mapping conventions
     - Tested?: no
 - 🔵 **Local Only (No PR)**
+  - [x] **feature/2026.12dec.28-js-hotcue-labels** — LOCAL_ONLY
+    - Created: 2026-12-28, Rebased: 2026-12-28, Updated: 2026-12-28
+    - Worktree: `~/src/mixxx-dev/2026.12dec.28-js-hotcue-labels/`
+    - Commits: `f6925e3a67` player proxy API; `7c6d331410` TypeScript declarations; `7747080a6e` focused tests
+    - Next: Human-test with the Launchpad Pro MK3, then open an upstream PR
+    - Specifics:
+      - Adds `player.hotcueLabel()` and `player.setHotcueLabel()` using 1-based hotcue numbers
+      - Writes labels directly to the existing `Cue`; no cue creation, parallel string controls, or numeric encoding
+      - Replaces the archived UTF-8 string-control/hotcue-labelling personal stack in integration
+    - Tested?: yes (build; 42/42 controller scripting tests and 47/47 cue/hotcue regression tests in integration)
   - [x] **bugfix/2026.10oct.03-batch-track-selection-restore** — LOCAL_ONLY
     - Created: 2026-10-03, Updated: 2026-10-03
     - Worktree: `~/src/mixxx-dev/2026.10oct.03-batch-track-selection-restore/`
-    - Commit: `467319e301` — WTrackTableView: Restore sort selections as contiguous ranges
+    - Commit: `f2c57a6bef` — WTrackTableView: Restore sort selections as contiguous ranges
     - Next: Open upstream PR — completes the #15973 pattern for the two sort-restore paths it missed (selectTracksById, selectTracksByPosition); reproduced as multi-minute 100% CPU freeze on crate switch
     - Tested?: yes (build + clang-format)
   - [x] **bugfix/2026.10oct.01-visual-playpos-ring-depth** — LOCAL_ONLY
     - Created: 2026-10-01, Updated: 2026-12-01
     - Worktree: `~/src/mixxx-dev/2026.10oct.01-visual-playpos-ring-depth/`
-    - Commit: `1aa0215898` — Fix waveform flicker to track start with high output latency
+    - Commit: `ddca39e78a` — Fix waveform flicker to track start with high output latency
     - Rebase 2026-12-01: upstream split the vsync fetch into `fetchVSyncPositions()` writing persistent member `m_truePos`, so a failed fetch already keeps the last position — the renderer half of the fix became redundant and was dropped; branch is now the `visualplayposition.cpp` ring-scan + oldest-entry fallback only
     - Next: Open upstream PR
     - Tested?: UNVERIFIED
   - [x] **bugfix/2026.10oct.02-scannertask-null-global-dtor** — LOCAL_ONLY
     - Created: 2026-10-03, Updated: 2026-10-03
     - Worktree: `~/src/mixxx-dev/2026.10oct.02-scannertask-null-global-dtor/`
-    - Commit: `3c61ae5e14` — ScannerTask: Guard access to already released ScannerGlobal on destruction
+    - Commit: `131de4cff5` — ScannerTask: Guard access to already released ScannerGlobal on destruction
     - Next: Open upstream PR — null-deref on scanner teardown, reproduced twice with core dumps (integration + stock upstream baseline); reference in #17213
     - Tested?: yes (build + clang-format)
+  - [x] **feature/2026.12dec.30-star-rating-color-property** - LOCAL_ONLY
+    - Created: 2026-12-30, Updated: 2026-12-30
+    - Worktree: `~/src/mixxx-dev/2026.12dec.29-star-rating-color-property/` (directory predates the branch rename)
+    - Commits: `e06f308ca3` custom active star color; `246bf8ea7f` `starRatingColor` property; `80014201b7` filled stars use the configured color; `d33e335386` custom empty star color; `2f12c475c7` `WStarRating` rating color properties
+    - Next: Decide whether to open an upstream PR
+    - Specifics:
+      - Adds `starRatingColor` for filled stars in the library table
+      - Adds `starRatingColor` and `starRatingEmptyColor` to `WStarRating`
+      - Invalid or unset colors fall back to the inherited painter brush
+    - Tested?: yes (standalone build plus human integration visual test)
   - [ ] **feature/2026.08aug.23-register-middle-side-button-events** — LOCAL_ONLY
     - Created: 2026-08-23, Updated: 2026-08-23
     - Commit: `d19c2f454d` — Register MiddleButton, BackButton, and ForwardButton events for buttons
@@ -949,16 +980,15 @@ Branches with dependencies on personal-only branches cannot be submitted upstrea
       - Abandoned: WGLWidget lacks paintEngine(), WA_PaintOnScreen causes heap corruption abort
       - Gap is inherent to QOpenGLWindow+createWindowContainer; no viable fix
 - 🟣 **Personal Only (No PR, deliberately not for upstream)**
-  - [x] **feature/2025.10oct.08-utf8-string-controls** — PERSONAL_ONLY
-    - Dependency for: hotcue-labelling, hotcue-label-options
+  - [ ] ~~**feature/2025.10oct.08-utf8-string-controls**~~ — ARCHIVED, removed from integration 2026-12-28
     - Created: 2025-10-08, Rebased: 2026-12-22, Updated: 2026-09-11
-    - Next: Maintain for personal use (not for upstream)
-  - [x] **feature/2025.09sep.25-hotcue-labelling** — PERSONAL_ONLY
+    - Next: Retain as proof-of-concept history only. Superseded by `feature/2026.12dec.28-js-hotcue-labels`; do not upstream the parallel string-control design
+  - [ ] ~~**feature/2025.09sep.25-hotcue-labelling**~~ — ARCHIVED, removed from integration 2026-12-28
     - Created: 2025-09-25, Rebased: 2026-12-22, Updated: 2026-09-11
-    - Next: Maintain for personal use
-  - [x] ~~**feature/2025.10oct.14-waveform-hotcue-label-options**~~ — PERSONAL_ONLY, **DROPPED** from integration 2026-12-26
+    - Next: Retain as proof-of-concept history only. Superseded by `feature/2026.12dec.28-js-hotcue-labels`
+  - [ ] ~~**feature/2025.10oct.14-waveform-hotcue-label-options**~~ — ARCHIVED, **DROPPED** from integration 2026-12-26
     - Created: 2025-10-14, Rebased: 2026-12-22, Updated: 2026-09-11
-    - Next: Branch ref retained; worktree prunable. The branch collapsed to zero unique content (identical to utf8-string-controls across many rebase cycles). The hotcue label feature itself is intact: hotcue-labelling carries the label controls and upstream natively renders hotcue labels in waveform marks; upstream PR #15416 covering this work was closed unmerged 2025-09-26
+    - Next: Branch ref retained; worktree prunable. The branch collapsed to zero unique content (identical to utf8-string-controls across many rebase cycles). The replacement hotcue label feature is `feature/2026.12dec.28-js-hotcue-labels`; upstream PR #15416 covering the old work was closed unmerged 2025-09-26
 - ✅ **Merged to Upstream**
   - [x] ~~**bugfix/2026.09sep.11-overview-rgb-colors**~~ - [#17065](https://github.com/mixxxdj/mixxx/pull/17065) **MERGED** 2026-12-18 into `upstream/2.6` (merge commit `4d7e0ad6ae`, head commit `ffd04477c0`) - overview renderer reads the configured RGB signal/low/high colors; fixes [#14813](https://github.com/mixxxdj/mixxx/issues/14813). Verified in `upstream/2.6` and present in `upstream/main` on 2026-12-22. Manifest entry retained only because the local worktree still exists, with rebase/test/integration disabled pending explicit pruning
   - [x] ~~**bugfix/2026.09sep.11-qml-coreservices-singleton-lifetime**~~ - [#17066](https://github.com/mixxxdj/mixxx/pull/17066) **MERGED** 2026-11-24 (merge commit `9b38fdab90`) — `QmlCoreServices::destroy()` verified in upstream `~QmlApplication`; `QmlSkins/QmlStartupSmokeTest.Starts/NewUi` exclusion removed same day; worktree and local ref removed 2026-12-01
@@ -991,6 +1021,7 @@ Detailed per-branch status lives in the outline above and is not repeated here, 
   - #15519 libopenmpt — CLOSED 2026-08-22, superseded by #16921 (tracker DSP moved to effect rack, tests added)
   - extend-waveform-zoom-range and fix-timer-test-potmeter-clamping have no PR at all
   - #15624 deere-channel-mute-buttons is on hold pending a broader plan, not pending code
+- **Local integration status** — 2026-12-28 quick integration built `3346022813a579abcb05ee5373aa7a638bae1f4b` from `upstream/main` `c639375e5b`; 31 branches merged. Verification: 42/42 `ControllerScriptEngineLegacyTest` tests and 47/47 cue/hotcue regression tests passed. No push, CI run, or promotion was started.
 - **CI status** — PASS. Run #35024871657 for SHA `abcc443785d7f6a4c31f3ba4f304c726e5eec03d` completed success after a `--failed` rerun — `build / Windows 11 VS2026 ARM64` first failed on a one-off SEH 0xc0000005 in `SoundSourceProxyTest.regressionTestCachingReaderChunkJumpForward` (test/code unchanged upstream; flake). The `workflow_run` auto-promote then promoted `integrated` itself and dispatched Manjaro release run #35032656408. Includes upstream LateNightQML waveform review-feedback merges, 2.6→main syncs, and the `qml-coreservices-singleton-lifetime` secondary patch rebased over upstream's new `~QmlApplication` teardown.
 - ~~**Known push failure** — `2025.10oct.14-waveform-hotcue-label-options`~~ MOOT 2026-12-26: the branch was dropped from integration as zero-content; the six genuine clang-format debts on other branches were repaired with appended style commits the same day.
 - **Environment note** — system gtest/gmock updated 1.17→1.18 (Aug 30): stale objects linked against removed `testing::internal::*` symbols; fixed by deleting `CMakeFiles/mixxx-test.dir` in affected worktrees and rebuilding.
