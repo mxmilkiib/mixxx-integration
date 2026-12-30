@@ -26,6 +26,14 @@ jobs:
       expected_sha: ${{ steps.manifest.outputs.expected_sha }}
       container: ${{ steps.manifest.outputs.container }}
       test_filter: ${{ steps.manifest.outputs.test_filter }}
+      timestamp: ${{ steps.manifest.outputs.timestamp }}
+      pkgver_timestamp: ${{ steps.manifest.outputs.pkgver_timestamp }}
+      short_sha: ${{ steps.manifest.outputs.short_sha }}
+      mixxx_version: ${{ steps.manifest.outputs.mixxx_version }}
+      ci_workflow: ${{ steps.manifest.outputs.ci_workflow }}
+      release_tag: ${{ steps.manifest.outputs.release_tag }}
+      stable_package_name: ${{ steps.manifest.outputs.stable_package_name }}
+      unstable_package_name: ${{ steps.manifest.outputs.unstable_package_name }}
       taglib_url: ${{ steps.manifest.outputs.taglib_url }}
       taglib_commit: ${{ steps.manifest.outputs.taglib_commit }}
       deere_url: ${{ steps.manifest.outputs.deere_url }}
@@ -53,6 +61,7 @@ jobs:
           INTEGRATED_SHA=$(git ls-remote origin refs/heads/integrated | cut -f1)
           test "$INTEGRATED_SHA" = "$EXPECTED_SHA"
           python3 - <<'PY'
+          import datetime
           import json
           import os
           import pathlib
@@ -68,10 +77,34 @@ jobs:
               raise SystemExit("integration manifest not found")
           data = json.loads(match.group(1))
           sources = data["package_sources"]
+          now = datetime.datetime.now(datetime.timezone.utc)
+          timestamp = now.strftime("%Y%m%d-%H%M")
+          pkgver_timestamp = now.strftime("%Y%m%d_%H%M")
+          short_sha = os.environ["EXPECTED_SHA"][:10]
+          cmake_text = pathlib.Path("CMakeLists.txt").read_text()
+          version_match = re.search(
+              r"project\(mixxx VERSION ([0-9]+\.[0-9]+)",
+              cmake_text,
+          )
+          if not version_match:
+              raise SystemExit("Mixxx version not found in CMakeLists.txt")
+          mixxx_version = version_match.group(1)
+          package_base = (
+              f"mixxx-milkiib-integrated-manjaro-{mixxx_version}_"
+              f"{pkgver_timestamp}_{short_sha}"
+          )
           values = {
               "expected_sha": os.environ["EXPECTED_SHA"],
               "container": sources["container"],
               "test_filter": "|".join(data["test_exclusions"]),
+              "timestamp": timestamp,
+              "pkgver_timestamp": pkgver_timestamp,
+              "short_sha": short_sha,
+              "mixxx_version": mixxx_version,
+              "ci_workflow": data["ci_workflow"],
+              "release_tag": f"mixxx-milkiib-integrated-{timestamp}-{short_sha}",
+              "stable_package_name": f"{package_base}_stable-1-x86_64.pkg.tar.zst",
+              "unstable_package_name": f"{package_base}_unstable-1-x86_64.pkg.tar.zst",
               "taglib_url": sources["taglib1"]["url"],
               "taglib_commit": sources["taglib1"]["commit"],
               "deere_url": sources["deere_redo"]["url"],
@@ -89,16 +122,22 @@ jobs:
           PY
 
   build:
-    name: Build exact integrated package
+    name: Build exact integrated package (${{ matrix.manjaro_branch }})
     needs: manifest
     runs-on: ubuntu-24.04
-    outputs:
-      release_tag: mixxx-milkiib-integrated-${{ steps.git-describe.outputs.timestamp }}-${{ steps.git-describe.outputs.short_sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        manjaro_branch: [stable, unstable]
     container:
       image: ${{ needs.manifest.outputs.container }}
     env:
       EXPECTED_SHA: ${{ needs.manifest.outputs.expected_sha }}
       TEST_FILTER: ${{ needs.manifest.outputs.test_filter }}
+      MANJARO_BRANCH: ${{ matrix.manjaro_branch }}
+      PKGVER_TIMESTAMP: ${{ needs.manifest.outputs.pkgver_timestamp }}
+      SHORT_SHA: ${{ needs.manifest.outputs.short_sha }}
+      MIXXX_VERSION: ${{ needs.manifest.outputs.mixxx_version }}
       TAGLIB_URL: ${{ needs.manifest.outputs.taglib_url }}
       TAGLIB_COMMIT: ${{ needs.manifest.outputs.taglib_commit }}
       DEERE_URL: ${{ needs.manifest.outputs.deere_url }}
@@ -110,9 +149,14 @@ jobs:
       NANO2_URL: ${{ needs.manifest.outputs.nano2_url }}
       NANO2_COMMIT: ${{ needs.manifest.outputs.nano2_commit }}
     steps:
-      - name: "Install base dependencies"
+      - name: "Select Manjaro branch and install base dependencies"
         run: |
-          pacman -Syu --noconfirm
+          case "$MANJARO_BRANCH" in
+            stable|unstable) ;;
+            *) echo "unsupported Manjaro branch: $MANJARO_BRANCH" >&2; exit 1 ;;
+          esac
+          printf 'Server = https://mirrors.manjaro.org/repo/%s/$repo/$arch\n' "$MANJARO_BRANCH" > /etc/pacman.d/mirrorlist
+          pacman -Syyu --noconfirm
           pacman -S --noconfirm --needed base-devel git cmake ninja ccache
           id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
 
@@ -132,9 +176,9 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: /ccache
-          key: ccache-manjaro-${{ needs.manifest.outputs.expected_sha }}
+          key: ccache-manjaro-${{ matrix.manjaro_branch }}-${{ needs.manifest.outputs.expected_sha }}
           restore-keys: |
-            ccache-manjaro-
+            ccache-manjaro-${{ matrix.manjaro_branch }}-
 
       - name: "Configure ccache"
         run: |
@@ -251,21 +295,8 @@ jobs:
           CTEST_OUTPUT_ON_FAILURE: 1
 
       - name: "Generate build identity"
-        id: git-describe
         run: |
-          GIT_DESC=$(git describe --always --first-parent --dirty=-modified)
-          SHORT_SHA=$(git rev-parse --short HEAD)
-          TIMESTAMP=$(date -u +%Y%m%d-%H%M)
-          PKGVER_TIMESTAMP=$(date -u +%Y%m%d_%H%M)
-          MIXXX_VERSION=$(grep -m1 'project(mixxx VERSION' CMakeLists.txt | sed 's/.*VERSION \([0-9]*\.[0-9]*\).*/\1/')
-          echo "git_describe=${GIT_DESC}" >> "$GITHUB_OUTPUT"
-          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
-          echo "mixxx_version=${MIXXX_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "GIT_DESC=${GIT_DESC}" >> "$GITHUB_ENV"
-          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
-          echo "PKGVER_TIMESTAMP=${PKGVER_TIMESTAMP}" >> "$GITHUB_ENV"
-          echo "MIXXX_VERSION=${MIXXX_VERSION}" >> "$GITHUB_ENV"
+          echo "GIT_DESC=$(git describe --always --first-parent --dirty=-modified)" >> "$GITHUB_ENV"
 
       - name: "Install to staging directory"
         run: |
@@ -309,7 +340,7 @@ jobs:
           set -euo pipefail
           PKG_DIR="${GITHUB_WORKSPACE}/pkgbuild"
           STAGING="${GITHUB_WORKSPACE}/staging"
-          PKGVER="${MIXXX_VERSION}_${PKGVER_TIMESTAMP}_${SHORT_SHA}"
+          PKGVER="${MIXXX_VERSION}_${PKGVER_TIMESTAMP}_${SHORT_SHA}_${MANJARO_BRANCH}"
           mkdir -p "$PKG_DIR"
           MIXXX_BIN=$(find "$STAGING" -name mixxx -type f -print -quit)
           STAGING_USR=$(dirname "$(dirname "$MIXXX_BIN")")
@@ -329,7 +360,7 @@ jobs:
             'pkgname=mixxx-milkiib-integrated-manjaro' \
             "pkgver=${PKGVER}" \
             'pkgrel=1' \
-            'pkgdesc="Digital DJ software (integration build)"' \
+            "pkgdesc=\"Digital DJ software (integration build, Manjaro ${MANJARO_BRANCH})\"" \
             "arch=('x86_64')" \
             'url="https://mixxx.org"' \
             "license=('GPL2')" \
@@ -351,13 +382,21 @@ jobs:
           echo "PACKAGE_NAME=$(basename "${package_files[0]}")" >> "$GITHUB_ENV"
 
       - name: "Generate checksum and provenance"
+        shell: bash
         run: |
+          set -euo pipefail
+          PACKAGE_DIR=$(dirname "$PACKAGE_FILE")
+          PACKAGE_BASENAME=$(basename "$PACKAGE_FILE")
           CHECKSUM_FILE="${PACKAGE_FILE}.sha256"
           PROVENANCE_FILE="${PACKAGE_FILE}.provenance.txt"
-          sha256sum "$PACKAGE_FILE" > "$CHECKSUM_FILE"
+          (
+            cd "$PACKAGE_DIR"
+            sha256sum "$PACKAGE_BASENAME" > "${PACKAGE_BASENAME}.sha256"
+          )
           printf '%s\n' \
             "mixxx_sha=${EXPECTED_SHA}" \
             "git_describe=${GIT_DESC}" \
+            "manjaro_branch=${MANJARO_BRANCH}" \
             "container=${{ needs.manifest.outputs.container }}" \
             "taglib1=${TAGLIB_COMMIT}" \
             "deere_redo=${DEERE_COMMIT}" \
@@ -371,35 +410,82 @@ jobs:
       - name: "Upload package artifact"
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: manjaro-package
+          name: manjaro-package-${{ matrix.manjaro_branch }}
           path: |
             ${{ env.PACKAGE_FILE }}
             ${{ env.CHECKSUM_FILE }}
             ${{ env.PROVENANCE_FILE }}
 
+      - name: "Save ccache"
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: /ccache
+          key: ccache-manjaro-${{ matrix.manjaro_branch }}-${{ needs.manifest.outputs.expected_sha }}
+
+  release:
+    name: Create combined GitHub prerelease
+    needs: [manifest, build]
+    runs-on: ubuntu-24.04
+    env:
+      STABLE_PACKAGE_NAME: ${{ needs.manifest.outputs.stable_package_name }}
+      UNSTABLE_PACKAGE_NAME: ${{ needs.manifest.outputs.unstable_package_name }}
+    steps:
+      - name: "Download package artifacts"
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: manjaro-package-*
+          path: dist
+          merge-multiple: true
+
+      - name: "Validate release files"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          test -f "$STABLE_PACKAGE_NAME"
+          test -f "$UNSTABLE_PACKAGE_NAME"
+          test -f "${STABLE_PACKAGE_NAME}.sha256"
+          test -f "${UNSTABLE_PACKAGE_NAME}.sha256"
+          test -f "${STABLE_PACKAGE_NAME}.provenance.txt"
+          test -f "${UNSTABLE_PACKAGE_NAME}.provenance.txt"
+          sha256sum -c "${STABLE_PACKAGE_NAME}.sha256"
+          sha256sum -c "${UNSTABLE_PACKAGE_NAME}.sha256"
+          grep -q '^manjaro_branch=stable$' "${STABLE_PACKAGE_NAME}.provenance.txt"
+          grep -q '^manjaro_branch=unstable$' "${UNSTABLE_PACKAGE_NAME}.provenance.txt"
+
       - name: "Create GitHub prerelease"
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          tag_name: mixxx-milkiib-integrated-${{ steps.git-describe.outputs.timestamp }}-${{ steps.git-describe.outputs.short_sha }}
-          name: "Mixxx Integrated Manjaro Build ${{ steps.git-describe.outputs.mixxx_version }}-pre-${{ steps.git-describe.outputs.short_sha }}"
+          tag_name: ${{ needs.manifest.outputs.release_tag }}
+          name: "Mixxx Integrated Manjaro Build ${{ needs.manifest.outputs.mixxx_version }}-pre-${{ needs.manifest.outputs.short_sha }}"
           body: |
-            ## Manjaro/Arch Linux Package
+            ## Manjaro/Arch Linux Packages
 
             Built and tested from the exact `integrated` commit `${{ needs.manifest.outputs.expected_sha }}`.
-            The attached checksum and provenance files record all pinned non-repository inputs.
+            The attached checksum and provenance files record all pinned non-repository inputs and the Manjaro branch used for each build.
 
-            ### Install
+            Choose the package matching the branch reported by `pacman-mirrors --get-branch`.
+
+            > [!NOTE]
+            > **Asset guide:** `stable` and `unstable` `.pkg.tar.zst` files are Manjaro/Arch packages. The `.deb` is an Ubuntu package, the `.AppImage` is a portable Linux x86_64 build, and the non-debug `.flatpak` files are Flatpak bundles for x86_64 and aarch64. The Manjaro packages are the tested artifacts; strict-CI platform assets are copied for permanence and are untested.
+
+            ### Stable branch
 
             ```bash
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ steps.git-describe.outputs.timestamp }}-${{ steps.git-describe.outputs.short_sha }}/${{ env.PACKAGE_NAME }}
-            sudo pacman -U ${{ env.PACKAGE_NAME }}
+            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}
+            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}.sha256
+            sha256sum -c ${{ needs.manifest.outputs.stable_package_name }}.sha256
+            sudo pacman -U ${{ needs.manifest.outputs.stable_package_name }}
             ```
 
-            Optionally verify the checksum first:
+            ### Unstable branch
 
             ```bash
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ steps.git-describe.outputs.timestamp }}-${{ steps.git-describe.outputs.short_sha }}/${{ env.PACKAGE_NAME }}.sha256
-            sha256sum -c ${{ env.PACKAGE_NAME }}.sha256
+            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}
+            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}.sha256
+            sha256sum -c ${{ needs.manifest.outputs.unstable_package_name }}.sha256
+            sudo pacman -U ${{ needs.manifest.outputs.unstable_package_name }}
             ```
 
             ### Notes
@@ -407,27 +493,17 @@ jobs:
             - This is an unsigned personal integration build for testing
             - Tests ran serially with exclusions declared in `INTEGRATION.md`
             - Dependencies are resolved by pacman
-            - The package is an unstripped `RelWithDebInfo` build: full debug symbols are retained so that crashes yield meaningful backtraces, and those symbols account for most of the ~740 MiB installed size
-            - The attached `.deb`, `.AppImage`, and `.flatpak` files are the strict-CI builds of the same exact commit, copied from CI artifacts into this release for permanence, and are untested
-          files: |
-            ${{ env.PACKAGE_FILE }}
-            ${{ env.CHECKSUM_FILE }}
-            ${{ env.PROVENANCE_FILE }}
+            - The artifact-copy job copies the `.deb`, `.AppImage`, and non-debug `.flatpak` strict-CI builds of the same exact commit into this release for permanence; those packages are untested
+          files: dist/*
+          fail_on_unmatched_files: true
           prerelease: true
           draft: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: "Save ccache"
-        if: always()
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: /ccache
-          key: ccache-manjaro-${{ needs.manifest.outputs.expected_sha }}
-
   ci-artifacts:
     name: Attach strict-CI packages to the release
-    needs: [manifest, build]
+    needs: [manifest, release]
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -437,6 +513,7 @@ jobs:
         id: ci-run
         env:
           EXPECTED_SHA: ${{ needs.manifest.outputs.expected_sha }}
+          CI_WORKFLOW: ${{ needs.manifest.outputs.ci_workflow }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -444,7 +521,8 @@ jobs:
           # workflow on the exact integrated SHA. Several runs can exist for
           # one SHA after re-runs; gh returns the most recent first.
           run_id=$(gh run list \
-            --workflow develop.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow "$CI_WORKFLOW" \
             --commit "$EXPECTED_SHA" \
             --status success \
             --limit 5 \
@@ -454,7 +532,7 @@ jobs:
               echo "no successful strict-CI run found for $EXPECTED_SHA" >&2
               exit 1
           fi
-          head_sha=$(gh run view "$run_id" --json headSha --jq .headSha)
+          head_sha=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
           if [[ "$head_sha" != "$EXPECTED_SHA" ]]; then
               echo "strict-CI run $run_id head $head_sha is not exact $EXPECTED_SHA" >&2
               exit 1
@@ -485,7 +563,9 @@ jobs:
               exit 1
           fi
           printf 'attaching artifacts:\n' >&2
-          printf '  %s\n' "${wanted[@]##*$'\t'}" >&2
+          for entry in "${wanted[@]}"; do
+              printf '  %s\n' "${entry##*$'\t'}" >&2
+          done
           for entry in "${wanted[@]}"; do
               id="${entry%%$'\t'*}"
               name="${entry##*$'\t'}"
@@ -510,7 +590,7 @@ jobs:
 
       - name: "Upload packages to the prerelease"
         env:
-          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          RELEASE_TAG: ${{ needs.manifest.outputs.release_tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -520,5 +600,5 @@ jobs:
               echo "nothing collected for release upload" >&2
               exit 1
           fi
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          gh release upload "$RELEASE_TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           echo "::notice title=CI packages attached::${#files[@]} files added to $RELEASE_TAG"
