@@ -427,8 +427,8 @@ validate_manifest() {
     # pr_head). Drift means the PR is watching a branch nobody is developing on.
     local pr_ref pr_number pr_head_declared pr_head_remote
     while IFS=$'\t' read -r pr_ref pr_number pr_head_declared; do
-        pr_head_remote=$(gh pr view "$pr_number" --repo mixxxdj/mixxx \
-            --json headRefName --jq '.headRefName' 2>/dev/null || true)
+        pr_head_remote=$(gh api "repos/mixxxdj/mixxx/pulls/$pr_number" \
+            --jq '.head.ref' 2>/dev/null || true)
         if [[ -z "$pr_head_remote" ]]; then
             errors+=("$pr_ref (PR #$pr_number not found or gh query failed)")
         elif [[ "$pr_head_remote" != "$pr_head_declared" ]]; then
