@@ -481,7 +481,7 @@ jobs:
           key: ccache-manjaro-${{ matrix.manjaro_branch }}-${{ needs.manifest.outputs.expected_sha }}
 
   release:
-    if: github.repository == 'mxmilkiib/mixxx'
+    if: github.repository == 'mxmilkiib/mixxx' || github.repository == 'mxmilkiib/mixxx-integration-milkii'
     permissions:
       contents: write
     name: Create combined GitHub prerelease
@@ -522,19 +522,19 @@ jobs:
           body: |
             ## Manjaro/Arch Linux Packages
 
-            Built and tested from the exact `integrated` commit `${{ needs.manifest.outputs.expected_sha }}`.
+            Built and tested from the exact ${{ github.repository == 'mxmilkiib/mixxx' && '`integrated` commit' || 'source tree assembled from the pinned manifest' }} `${{ needs.manifest.outputs.expected_sha }}`.
             The attached checksum and provenance files record all pinned non-repository inputs and the Manjaro branch used for each build.
 
             Choose the package matching the branch reported by `pacman-mirrors --get-branch`.
 
             > [!NOTE]
-            > **Asset guide:** `stable` and `unstable` `.pkg.tar.zst` files are Manjaro/Arch packages. The `.deb` is an Ubuntu package, the `.AppImage` is a portable Linux x86_64 build, and the non-debug `.flatpak` files are Flatpak bundles for x86_64 and aarch64. The Manjaro packages are the tested artifacts; strict-CI platform assets are copied for permanence and are untested.
+            > **Asset guide:** `stable` and `unstable` `.pkg.tar.zst` files are Manjaro/Arch packages; these are the tested artifacts.${{ github.repository == 'mxmilkiib/mixxx' && ' The `.deb` is an Ubuntu package, the `.AppImage` is a portable Linux x86_64 build, and the non-debug `.flatpak` files are Flatpak bundles for x86_64 and aarch64; strict-CI platform assets are copied for permanence and are untested.' || '' }}
 
             ### Stable branch
 
             ```bash
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}.sha256
+            curl -fLO https://github.com/${{ github.repository }}/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}
+            curl -fLO https://github.com/${{ github.repository }}/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.stable_package_name }}.sha256
             sha256sum -c ${{ needs.manifest.outputs.stable_package_name }}.sha256
             sudo pacman -U ${{ needs.manifest.outputs.stable_package_name }}
             ```
@@ -542,8 +542,8 @@ jobs:
             ### Unstable branch
 
             ```bash
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}
-            curl -fLO https://github.com/mxmilkiib/mixxx/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}.sha256
+            curl -fLO https://github.com/${{ github.repository }}/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}
+            curl -fLO https://github.com/${{ github.repository }}/releases/download/mixxx-milkiib-integrated-${{ needs.manifest.outputs.timestamp }}-${{ needs.manifest.outputs.short_sha }}/${{ needs.manifest.outputs.unstable_package_name }}.sha256
             sha256sum -c ${{ needs.manifest.outputs.unstable_package_name }}.sha256
             sudo pacman -U ${{ needs.manifest.outputs.unstable_package_name }}
             ```
@@ -551,9 +551,9 @@ jobs:
             ### Notes
 
             - This is an unsigned personal integration build for testing
-            - Tests ran serially with exclusions declared in `INTEGRATION.md`
+            - Tests ran serially with exclusions declared in ${{ github.repository == 'mxmilkiib/mixxx' && '`INTEGRATION.md`' || '`manifest.json`' }}
             - Dependencies are resolved by pacman
-            - The artifact-copy job copies the `.deb`, `.AppImage`, and non-debug `.flatpak` strict-CI builds of the same exact commit into this release for permanence; those packages are untested
+            ${{ github.repository == 'mxmilkiib/mixxx' && '- The artifact-copy job copies the `.deb`, `.AppImage`, and non-debug `.flatpak` strict-CI builds of the same exact commit into this release for permanence; those packages are untested' || '' }}
           files: dist/*
           fail_on_unmatched_files: true
           prerelease: true
@@ -562,6 +562,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   ci-artifacts:
+    if: github.repository == 'mxmilkiib/mixxx'
     name: Attach strict-CI packages to the release
     needs: [manifest, release]
     runs-on: ubuntu-24.04
