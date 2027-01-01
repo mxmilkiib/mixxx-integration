@@ -95,10 +95,12 @@ new commit. Build from `runs/milkii/source`, not this repository root.
 Run **Build mixxx-milkii Manjaro packages** in Actions to build and test
 stable and unstable packages with Deere-Redo and the controller
 mappings. It also runs automatically when the manifest or assembler
-changes on `main`. Download packages, checksums and provenance from the
-run artifacts. The workflow is dual-mode: in this repository it
-assembles from pins; in `mxmilkiib/mixxx` it packages the fork tree
-directly.
+changes on `main`. Successful runs create a prerelease with the
+packages, checksums and provenance, and publish a build report to
+[GitHub Pages](https://mxmilkiib.github.io/mixxx-integration-milkii/)
+listing the exact inputs, the branch fleet and the package downloads.
+The workflow is dual-mode: in this repository it assembles from pins;
+in `mxmilkiib/mixxx` it packages the fork tree directly.
 
 ## Migration status
 
