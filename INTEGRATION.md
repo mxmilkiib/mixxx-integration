@@ -105,6 +105,8 @@ The universal scripts MUST run without external storage. A host MAY opt into str
 
 The JSON block below is the single source of truth for integration automation. The helper scripts MUST read it directly and MUST NOT duplicate branch lists, test exclusions, infrastructure paths, workflow identities, or package source pins. The status outline remains the source of human context and MUST agree with `integrate` values; `--validate-manifest` enforces that relationship and checks the registered worktrees.
 
+> **DEPRECATED - DO NOT USE THIS MANIFEST ANY MORE. USE THE `manifest.json` IN [mixxx-integration-milkii](https://github.com/mxmilkiib/mixxx-integration-milkii) INSTEAD - THAT IS NOW THE AUTHORITATIVE INTEGRATION MANIFEST. THIS BLOCK IS RETAINED ONLY AS A FROZEN RECORD OF THE LEGACY CASCADE DURING MIGRATION.**
+
 <!-- MIXXX_INTEGRATION_MANIFEST_START -->
 ```json
 {
