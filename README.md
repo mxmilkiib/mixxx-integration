@@ -42,6 +42,7 @@ predates the manifest and is being migrated.
 | Path | Role |
 |------|------|
 | `manifest.json` | Authoritative input: base pin, ordered branch pins, `depends_on`, curated `resolution` commits, expected tree, package resource pins |
+| `fleet.json` | Registry of fleet branches not in the integration manifest: excluded, archived and pending-upstream branches with the reasons |
 | `integrate.py` | Validator and assembler |
 | `.github/workflows/mixxx-milkii-integration-manjaro-release.yml` | Package pipeline, stable and unstable lanes |
 | `ci/render-build-report.py` | GitHub Pages build report generator |

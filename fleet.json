@@ -1,0 +1,47 @@
+{
+  "comment": "Fleet branches not in the integration manifest. The manifest pins only integration inputs; this registry is the structured home for everything else the old INTEGRATION.md outline used to carry.",
+  "branches": [
+    {
+      "ref": "feature/2025.10oct.17-library-column-hotcue-count",
+      "sha": "ffb48a5df4d34966a2ce18662f56e26ac8ca88b2",
+      "status": "excluded",
+      "note": "Library hotcue-count column. Ported into the fleet registry but deliberately never integrated: it migrates the library database schema (res/schema.xml, trackschema.h), so building it into the fleet would make the fleet database incompatible with unpatched Mixxx."
+    },
+    {
+      "ref": "feature/2025.11nov.16-catalogue-number-column",
+      "sha": "2ce2490deb80219ff198e9598baadac9a997b506",
+      "status": "excluded",
+      "note": "Catalogue number column, same exclusion as hotcue-count: migrates the library database schema and extends taglib metadata reading."
+    },
+    {
+      "ref": "feature/2025.10oct.08-utf8-string-controls",
+      "sha": "ee9b439a862c561d5fc54ae2a886b1b9d2880d6d",
+      "status": "archived",
+      "note": "Legacy UTF-8 string control system, superseded by the integrated feature/2026.12dec.28-js-hotcue-labels. Dropped from the fleet. Fork PR #1 is still open against it."
+    },
+    {
+      "ref": "feature/2025.09sep.25-hotcue-labelling",
+      "sha": "c2e1d8b97d05648456a92b0e253ebe7206da62c4",
+      "status": "archived",
+      "note": "Legacy hotcue labelling, built directly on top of the utf8-string-controls commits. Superseded by js-hotcue-labels."
+    },
+    {
+      "ref": "feature/2025.10oct.14-waveform-hotcue-label-options",
+      "sha": "69514a451710e3cf6f515df38516b791ce7ecc5e",
+      "status": "archived",
+      "note": "Parallel variant of the utf8 string-control work with extra cuecontrol additions, despite the waveform name. Not based on hotcue-labelling. Superseded by js-hotcue-labels."
+    },
+    {
+      "ref": "latenight-16-hotcues-test",
+      "sha": "95f46f69721d271975416e4bd55889bc970a10ad",
+      "status": "archived",
+      "note": "Latenight skin 16-hotcue test hack. Dropped from the fleet."
+    },
+    {
+      "ref": "bugfix/2026.09sep.11-overview-rgb-colors",
+      "sha": "0c2e834a73334c9ee9eec0c451508ed717893612",
+      "status": "pending-upstream",
+      "note": "One-commit fix: overview renderer ignores the configured RGB waveform colors. Should be resolved by upstreaming rather than fleet integration."
+    }
+  ]
+}
