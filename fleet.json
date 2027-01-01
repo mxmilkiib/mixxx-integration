@@ -38,6 +38,12 @@
       "note": "Latenight skin 16-hotcue test hack. Dropped from the fleet."
     },
     {
+      "ref": "feature/2026.12dec.31-overview-waveform-viewport",
+      "sha": "dfab487f8011f01792dfa87a04f3676b901d5829",
+      "status": "excluded",
+      "note": "Viewport indicator on the overview waveform, showing which portion the zoomed scrolling waveform displays. Work in progress, registered to preserve it; not yet integrated because it is unfinished."
+    },
+    {
       "ref": "bugfix/2026.09sep.11-overview-rgb-colors",
       "sha": "0c2e834a73334c9ee9eec0c451508ed717893612",
       "status": "pending-upstream",
