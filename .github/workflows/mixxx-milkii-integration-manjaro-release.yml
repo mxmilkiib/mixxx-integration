@@ -218,6 +218,7 @@ jobs:
           pacman -S --needed --noconfirm jq
           test "$(jq -er .tree candidate/revisions.json)" = "$EXPECTED_SHA"
           tar -xf candidate/source.tar
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           git init -q
           git add -f -- . ':!candidate'
           test "$(git write-tree)" = "$EXPECTED_SHA"
