@@ -44,6 +44,9 @@ predates the manifest and is being migrated.
 | `manifest.json` | Authoritative input: base pin, ordered branch pins, `depends_on`, curated `resolution` commits, expected tree, package resource pins |
 | `integrate.py` | Validator and assembler |
 | `.github/workflows/mixxx-milkii-integration-manjaro-release.yml` | Package pipeline, stable and unstable lanes |
+| `ci/render-build-report.py` | GitHub Pages build report generator |
+| `ci/check-inputs.py` | Exact-input build gate |
+| `ci/record-state.py` | Automation state recorder |
 | `.github/workflows/mixxx-milkii-integration-auto-promote.yml` | Fork branch promotion (legacy layer) |
 | `INTEGRATION.md` | Deprecated monolith: rules and branch knowledge, kept pending migration |
 | `mixxx-milkii-integration-update-branches.sh` | Local fleet maintenance: rebasing onto moving upstream |
@@ -76,6 +79,11 @@ predates the manifest and is being migrated.
 - **No state in prose.** Machine-checkable facts live in the manifest.
   Human knowledge (review state, test coverage, conflict narratives)
   currently remains in `INTEGRATION.md` and is being migrated out.
+- **Exact inputs are not rebuilt.** The workflow gates on a hash of the
+  manifest: if the same pins already built successfully, recorded on the
+  `automation-state` branch, the package jobs are skipped. Assembly
+  verifies the tree bit-for-bit, so process-only changes cannot alter
+  what the pins produce; rebuilding after them is a manual dispatch.
 
 ## Usage
 

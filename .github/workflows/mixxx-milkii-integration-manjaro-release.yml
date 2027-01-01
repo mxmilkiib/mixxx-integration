@@ -31,6 +31,9 @@ jobs:
     name: Resolve authoritative package inputs
     runs-on: ubuntu-latest
     outputs:
+      input_key: ${{ steps.gate.outputs.input_key }}
+      should_build: ${{ steps.gate.outputs.should_build }}
+      gate_reason: ${{ steps.gate.outputs.reason }}
       expected_sha: ${{ steps.manifest.outputs.expected_sha }}
       container: ${{ steps.manifest.outputs.container }}
       test_filter: ${{ steps.manifest.outputs.test_filter }}
@@ -60,8 +63,24 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Gate on exact inputs
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The fork checkout has no ci/ directory; there the gate always builds.
+          if [ -f ci/check-inputs.py ]; then
+            python3 ci/check-inputs.py \
+              --repository "$GITHUB_REPOSITORY" \
+              --event-name "$GITHUB_EVENT_NAME"
+          else
+            echo "input_key=" >> "$GITHUB_OUTPUT"
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "reason=fork mode has no pinned manifest gate" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Assemble pinned milkii source
-        if: github.repository != 'mxmilkiib/mixxx'
+        if: github.repository != 'mxmilkiib/mixxx' && steps.gate.outputs.should_build == 'true'
         env:
           EXPECTED_TREE: ${{ inputs.expected_sha }}
         run: |
@@ -72,7 +91,7 @@ jobs:
           tar -C candidate/source --exclude='./.git' -cf candidate/source.tar .
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: github.repository != 'mxmilkiib/mixxx'
+        if: github.repository != 'mxmilkiib/mixxx' && steps.gate.outputs.should_build == 'true'
         with:
           name: mixxx-milkii-source
           path: |
@@ -92,6 +111,7 @@ jobs:
           echo "EXPECTED_SHA=$EXPECTED_SHA" >> "$GITHUB_ENV"
 
       - name: Resolve package metadata
+        if: steps.gate.outputs.should_build == 'true'
         id: manifest
         run: |
           python3 - <<'PY'
@@ -154,6 +174,7 @@ jobs:
           PY
 
   build:
+    if: needs.manifest.outputs.should_build == 'true'
     name: Build exact integrated package (${{ matrix.manjaro_branch }})
     needs: manifest
     runs-on: ubuntu-24.04
@@ -481,7 +502,7 @@ jobs:
           key: ccache-manjaro-${{ matrix.manjaro_branch }}-${{ needs.manifest.outputs.expected_sha }}
 
   release:
-    if: github.repository == 'mxmilkiib/mixxx' || github.repository == 'mxmilkiib/mixxx-integration-milkii'
+    if: (github.repository == 'mxmilkiib/mixxx' || github.repository == 'mxmilkiib/mixxx-integration-milkii') && needs.manifest.outputs.should_build == 'true'
     permissions:
       contents: write
     name: Create combined GitHub prerelease
@@ -708,3 +729,34 @@ jobs:
           fi
           gh release upload "$RELEASE_TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           echo "::notice title=CI packages attached::${#files[@]} files added to $RELEASE_TAG"
+
+  record-state:
+    if: always() && github.repository == 'mxmilkiib/mixxx-integration-milkii' && needs.manifest.outputs.should_build == 'true'
+    name: Record automation state
+    needs: [manifest, build, release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: "Check out the state recorder"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: "Record automation result"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+        run: |
+          set -euo pipefail
+          status=success
+          if [ "$BUILD_RESULT" != success ] || [ "$RELEASE_RESULT" != success ]; then
+            status=failure
+          fi
+          python3 ci/record-state.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --input-key "${{ needs.manifest.outputs.input_key }}" \
+            --status "$status" \
+            --run-id "$GITHUB_RUN_ID" \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
