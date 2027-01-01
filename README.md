@@ -47,6 +47,7 @@ predates the manifest and is being migrated.
 | `ci/render-build-report.py` | GitHub Pages build report generator |
 | `ci/check-inputs.py` | Exact-input build gate |
 | `ci/record-state.py` | Automation state recorder |
+| `ci/capture-resolution.py` | Conflict capture: writes an agent-ready resolution handoff package |
 | `.github/workflows/mixxx-milkii-integration-auto-promote.yml` | Fork branch promotion (legacy layer) |
 | `INTEGRATION.md` | Deprecated monolith: rules and branch knowledge, kept pending migration |
 | `mixxx-milkii-integration-update-branches.sh` | Local fleet maintenance: rebasing onto moving upstream |
@@ -109,6 +110,36 @@ packages, checksums and provenance, and publish a build report to
 listing the exact inputs, the branch fleet and the package downloads.
 The workflow is dual-mode: in this repository it assembles from pins;
 in `mxmilkiib/mixxx` it packages the fork tree directly.
+
+### Resolution capture and agent handoff
+
+When a branch stops merging cleanly - after upstream movement near
+conflicted code, or when adding a new branch - curating the resolution
+is the one step that requires judgment. `ci/capture-resolution.py`
+prepares everything else:
+
+```sh
+ python3 ci/capture-resolution.py --local /path/to/mixxx --output capture-out
+```
+
+It replicates the assembly computation, stops at the first conflict,
+and writes a handoff package: `context.json` (branch pin, accumulated
+tree, merge base, conflicted files, merge order position), the raw
+`merge-tree` output, per-file diffs of what each side changed since the
+merge base, and `HANDOFF.md` - a self-contained prompt specifying the
+exact resolution artifact (parent order, tree equality), a suggested
+procedure, and the mandatory validation commands.
+
+The accumulated tree in the capture is bit-for-bit the first-parent
+tree the resolution commit must carry, so the package is sufficient
+input for an agent: paste `HANDOFF.md` and the package into a Copilot
+coding agent session (or any capable agent), or attach it to an issue
+assigned to `@copilot` where that is enabled. The agent's deliverable
+is a commit SHA; the assembler validates it bit-for-bit before it is
+trusted, and pushing the resolution branch remains a human action.
+The capture facts do not go stale while the pins stand - re-run after
+re-pinning. Exit status is 1 when a conflict was captured, 0 when the
+fleet assembles cleanly.
 
 ## Migration status
 
