@@ -1,4 +1,4 @@
-name: Manjaro/Arch Release
+name: Mixxx milkii - Manjaro/Arch
 
 on:
   push:
@@ -7,12 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact current integrated SHA to package
-        required: true
+        description: Optional expected source tree (required integrated commit in the Mixxx fork)
+        required: false
         type: string
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  GIT_PAGER: cat
 
 concurrency:
   group: manjaro-release
@@ -21,6 +24,7 @@ concurrency:
 jobs:
   manifest:
     name: Resolve authoritative package inputs
+    if: github.repository == 'mxmilkiib/mixxx' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       expected_sha: ${{ steps.manifest.outputs.expected_sha }}
@@ -48,11 +52,32 @@ jobs:
       - name: "Check out the requested SHA"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.expected_sha || github.sha }}
+          ref: ${{ github.repository == 'mxmilkiib/mixxx' && inputs.expected_sha || github.sha }}
           fetch-depth: 1
+          persist-credentials: false
 
-      - name: "Validate integrated and read its manifest"
-        id: manifest
+      - name: Assemble pinned milkii source
+        if: github.repository != 'mxmilkiib/mixxx'
+        env:
+          EXPECTED_TREE: ${{ inputs.expected_sha }}
+        run: |
+          python3 integrate.py --output candidate
+          tree=$(jq -er .tree candidate/revisions.json)
+          test -z "$EXPECTED_TREE" || test "$tree" = "$EXPECTED_TREE"
+          echo "EXPECTED_SHA=$tree" >> "$GITHUB_ENV"
+          tar -C candidate/source --exclude='./.git' -cf candidate/source.tar .
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: github.repository != 'mxmilkiib/mixxx'
+        with:
+          name: mixxx-milkii-source
+          path: |
+            candidate/source.tar
+            candidate/revisions.json
+          if-no-files-found: error
+
+      - name: Validate integrated in the source fork
+        if: github.repository == 'mxmilkiib/mixxx'
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
         run: |
@@ -60,6 +85,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           INTEGRATED_SHA=$(git ls-remote origin refs/heads/integrated | cut -f1)
           test "$INTEGRATED_SHA" = "$EXPECTED_SHA"
+          echo "EXPECTED_SHA=$EXPECTED_SHA" >> "$GITHUB_ENV"
+
+      - name: Resolve package metadata
+        id: manifest
+        run: |
           python3 - <<'PY'
           import datetime
           import json
@@ -67,21 +97,19 @@ jobs:
           import pathlib
           import re
 
-          text = pathlib.Path("INTEGRATION.md").read_text()
-          match = re.search(
-              r"<!-- MIXXX_INTEGRATION_MANIFEST_START -->\s*```json\s*(.*?)\s*```\s*<!-- MIXXX_INTEGRATION_MANIFEST_END -->",
-              text,
-              re.DOTALL,
-          )
-          if not match:
-              raise SystemExit("integration manifest not found")
-          data = json.loads(match.group(1))
+          if os.environ["GITHUB_REPOSITORY"] == "mxmilkiib/mixxx":
+              text = pathlib.Path("INTEGRATION.md").read_text()
+              data = json.loads(text.split("<!-- MIXXX_INTEGRATION_MANIFEST_START -->")[1].split("```json")[1].split("```")[0])
+              source = pathlib.Path(".")
+          else:
+              data = json.loads(pathlib.Path("candidate/revisions.json").read_text())
+              source = pathlib.Path("candidate/source")
           sources = data["package_sources"]
           now = datetime.datetime.now(datetime.timezone.utc)
           timestamp = now.strftime("%Y%m%d-%H%M")
           pkgver_timestamp = now.strftime("%Y%m%d_%H%M")
           short_sha = os.environ["EXPECTED_SHA"][:10]
-          cmake_text = pathlib.Path("CMakeLists.txt").read_text()
+          cmake_text = (source / "CMakeLists.txt").read_text()
           version_match = re.search(
               r"project\(mixxx VERSION ([0-9]+\.[0-9]+)",
               cmake_text,
@@ -101,7 +129,7 @@ jobs:
               "pkgver_timestamp": pkgver_timestamp,
               "short_sha": short_sha,
               "mixxx_version": mixxx_version,
-              "ci_workflow": data["ci_workflow"],
+              "ci_workflow": data.get("ci_workflow", ""),
               "release_tag": f"mixxx-milkiib-integrated-{timestamp}-{short_sha}",
               "stable_package_name": f"{package_base}_stable-1-x86_64.pkg.tar.zst",
               "unstable_package_name": f"{package_base}_unstable-1-x86_64.pkg.tar.zst",
@@ -161,16 +189,35 @@ jobs:
           id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
 
       - name: "Check out exact integrated source"
+        if: github.repository == 'mxmilkiib/mixxx'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.manifest.outputs.expected_sha }}
           fetch-depth: 0
 
       - name: "Verify source identity"
+        if: github.repository == 'mxmilkiib/mixxx'
         run: |
           git config --global --add safe.directory "${GITHUB_WORKSPACE}"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           git fetch origin --force --tags
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: github.repository != 'mxmilkiib/mixxx'
+        with:
+          name: mixxx-milkii-source
+          path: candidate
+
+      - name: Verify and extract milkii source
+        if: github.repository != 'mxmilkiib/mixxx'
+        run: |
+          pacman -S --needed --noconfirm jq
+          test "$(jq -er .tree candidate/revisions.json)" = "$EXPECTED_SHA"
+          tar -xf candidate/source.tar
+          git init -q
+          git add -f -- . ':!candidate'
+          test "$(git write-tree)" = "$EXPECTED_SHA"
+          echo "GIT_DESC=milkii-$SHORT_SHA" >> "$GITHUB_ENV"
 
       - name: "Restore ccache"
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -244,6 +291,7 @@ jobs:
           -S .
           -B build
           -GNinja
+          -DGIT_DESCRIBE="$GIT_DESC"
           -DQT6=ON
           -DQML=ON
           -DBULK=ON
@@ -271,7 +319,7 @@ jobs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: "Build"
-        run: cmake --build build --config RelWithDebInfo --parallel "$(nproc)"
+        run: cmake --build build --config RelWithDebInfo --parallel "$(nproc --ignore=2)"
         env:
           CCACHE_NOCOMPRESS: true
           CCACHE_DIR: /ccache
@@ -284,7 +332,9 @@ jobs:
       - name: "Test serially"
         shell: bash
         run: |
-          if ! ctest --test-dir build --timeout 45 --parallel 1 --exclude-regex "$TEST_FILTER"; then
+          filters=()
+          if [[ -n "$TEST_FILTER" ]]; then filters+=(-E "$TEST_FILTER"); fi
+          if ! ctest --test-dir build --timeout 45 --parallel 1 --no-tests=error "${filters[@]}"; then
             echo "::warning::ctest failed — capturing gdb backtrace for the QML smoke test"
             gdb -batch -ex run -ex 'thread apply all bt' -ex quit \
               --args ./build/mixxx-test --gtest_filter='QmlSkins/*' 2>&1 || true
@@ -295,6 +345,7 @@ jobs:
           CTEST_OUTPUT_ON_FAILURE: 1
 
       - name: "Generate build identity"
+        if: github.repository == 'mxmilkiib/mixxx'
         run: |
           echo "GIT_DESC=$(git describe --always --first-parent --dirty=-modified)" >> "$GITHUB_ENV"
 
@@ -394,7 +445,7 @@ jobs:
             sha256sum "$PACKAGE_BASENAME" > "${PACKAGE_BASENAME}.sha256"
           )
           printf '%s\n' \
-            "mixxx_sha=${EXPECTED_SHA}" \
+            "${{ github.repository == 'mxmilkiib/mixxx' && 'mixxx_sha' || 'mixxx_tree' }}=${EXPECTED_SHA}" \
             "git_describe=${GIT_DESC}" \
             "manjaro_branch=${MANJARO_BRANCH}" \
             "container=${{ needs.manifest.outputs.container }}" \
@@ -424,6 +475,9 @@ jobs:
           key: ccache-manjaro-${{ matrix.manjaro_branch }}-${{ needs.manifest.outputs.expected_sha }}
 
   release:
+    if: github.repository == 'mxmilkiib/mixxx'
+    permissions:
+      contents: write
     name: Create combined GitHub prerelease
     needs: [manifest, build]
     runs-on: ubuntu-24.04
