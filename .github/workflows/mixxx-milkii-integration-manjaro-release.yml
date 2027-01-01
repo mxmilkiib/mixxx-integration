@@ -1,9 +1,14 @@
-name: Mixxx milkii - Manjaro/Arch
+name: Build mixxx-milkii Manjaro packages
 
 on:
   push:
     branches:
+      - main
       - integrated
+    paths:
+      - manifest.json
+      - integrate.py
+      - .github/workflows/mixxx-milkii-integration-manjaro-release.yml
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -24,7 +29,6 @@ concurrency:
 jobs:
   manifest:
     name: Resolve authoritative package inputs
-    if: github.repository == 'mxmilkiib/mixxx' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       expected_sha: ${{ steps.manifest.outputs.expected_sha }}
