@@ -2,7 +2,7 @@
   "repository": "mxmilkiib/mixxx",
   "base": "main",
   "base_sha": "c639375e5bfe3a642beda3ee8a7572a26c51b11f",
-  "tree": "d1936927dc149f0cad169e6c000e036de76697f9",
+  "tree": "697607690532bd282f0c31d945f0db76ba9af483",
   "branches": [
     {
       "ref": "feature/2026.12dec.28-js-hotcue-labels",
@@ -160,6 +160,10 @@
       "ref": "feature/2027.01jan.01-overview-beats-between-markers",
       "sha": "d9273dae8128af1d2cbe80a44b3c038c67e9691d",
       "resolution": "a079a296b12ff2da03083f76b3db3555504fde15"
+    },
+    {
+      "ref": "feature/2027.01jan.01-batch-hotcue-controls",
+      "sha": "f271814556cb56144525e3c596b02a76efec48f3"
     }
   ],
   "test_exclusions": [],
