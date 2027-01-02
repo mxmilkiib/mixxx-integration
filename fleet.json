@@ -1,17 +1,958 @@
 {
-  "comment": "Fleet branches not in the integration manifest. The manifest pins only integration inputs; this registry is the structured home for everything else the old INTEGRATION.md outline used to carry.",
+  "comment": "Fleet branch knowledge registry. The manifest pins only integration inputs; this registry is the structured home for the knowledge the old INTEGRATION.md outline used to carry: upstream review state, next actions, test coverage, conflict narratives. github.* fields are machine-refreshable; everything else is curatorial.",
   "branches": [
+    {
+      "ref": "feature/2026.12dec.28-js-hotcue-labels",
+      "status": "integrated",
+      "next": "Human-test with the Launchpad Pro MK3, then open an upstream PR",
+      "tested": "yes (build; 42/42 controller scripting tests and 47/47 cue/hotcue regression tests in integration)",
+      "specifics": [
+        "Adds `player.hotcueLabel()` and `player.setHotcueLabel()` using 1-based hotcue numbers",
+        "Writes labels directly to the existing `Cue`; no cue creation, parallel string controls, or numeric encoding",
+        "Replaces the archived UTF-8 string-control/hotcue-labelling personal stack in integration",
+        "Tested?: yes (build; 42/42 controller scripting tests and 47/47 cue/hotcue regression tests in integration)"
+      ],
+      "dates": {
+        "created": "2026-12-28",
+        "rebased": "2026-12-28",
+        "updated": "2026-12-28"
+      }
+    },
+    {
+      "ref": "feature/2025.10oct.20-hotcues-on-overview-waveform",
+      "status": "integrated",
+      "upstream_pr": 15514,
+      "upstream_issue": 14994,
+      "next": "Repoint the PR head to the dated ref, which also rebases it; await review",
+      "tested": "yes (unit tests plus human integration test of immediate hotcue overview updates)",
+      "specifics": [
+        "Hotcue rendering only (minute markers moved to separate branch)",
+        "OverviewCache API changed from TrackId to TrackPointer to access cue points and duration",
+        "Hotcues drawn as contrasting border + bright fill lines, matching deck overview style",
+        "Cue changes invalidate cached library overviews without requiring a track reload",
+        "Tested?: yes (unit tests plus human integration test of immediate hotcue overview updates)"
+      ],
+      "dates": {
+        "created": "2025-10-20",
+        "last_comment": "2026-01-19",
+        "comment_author": "stale-bot",
+        "last_review": "2025-10-20",
+        "review_author": "ronso0",
+        "review_state": "COMMENTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-12-30"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED",
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.08aug.28-library-overview-minute-markers",
+      "status": "integrated",
+      "upstream_pr": 16967,
+      "next": "Await review",
+      "tested": "no",
+      "specifics": [
+        "Adds minute marker rendering to library overview waveform, gated on existing `draw_overview_minute_markers` preference",
+        "Markers drawn proportionally at 60s intervals as 2px white lines at top and bottom",
+        "Depends on hotcues-on-overview branch for TrackPointer API and trackDurationMillis plumbing",
+        "3 files, 76 insertions / 41 deletions across `waveformoverviewrenderer.cpp/.h`, `overviewcache.cpp`",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2026-08-28",
+        "updated": "2026-08-28"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/restore-last-library-selection",
+      "status": "integrated",
+      "upstream_pr": 15460,
+      "upstream_issue": 10125,
+      "next": "Redone as two commits, confirmed working \u2014 awaiting re-review; mxmilkiib left update comment 2026-08-08",
+      "tested": "yes",
+      "specifics": [
+        "~~Separate commits for changes~~ done - 4 commits with explanations",
+        "~~Store selection with debounced saves~~ done - 3 second debounce timer",
+        "~~Use VERIFY_OR_DEBUG_ASSERT~~ done",
+        "~~Root node crash in saveSelectionToConfig~~ fixed",
+        "~~scheduleSelectionSave never called from clicked()~~ fixed",
+        "~~DataRole mismatch in restoreLastSelection~~ fixed \u2014 uses Qt::DisplayRole",
+        "~~activateDefaultSelection overwriting restore~~ fixed \u2014 conditional fallback",
+        "~~Feature not activated on restore~~ fixed \u2014 activate()/activateChild() called",
+        "Track row selection save/restore added via WTrackTableView",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2025-10-08",
+        "last_comment": "2026-08-08",
+        "comment_author": "mxmilkiib",
+        "last_review": "2025-11-17",
+        "review_author": "ronso0",
+        "review_state": "CHANGES_REQUESTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.10oct.21-replace-libmodplug-with-libopenmpt",
+      "status": "integrated",
+      "upstream_pr": 16921,
+      "upstream_issue": 9862,
+      "next": "Await review on #16921 \u2014 rebased branch pushed 2026-09-11 (patch-ids changed vs remote)",
+      "tested": "no (human test with real module files and DJ setup still required)",
+      "specifics": [
+        "Tracker DSP moved from SoundSource decoder to native built-in effect (`org.mixxx.effects.trackerdsp`) per daschuer architecture feedback",
+        "OpenMPT decoding is bit-perfect \u2014 no optional DSP applied inside `SoundSourceOpenMPT`",
+        "Former module-FX controls (reverb, mega bass, surround, noise reduction) exposed as editable parameters in effect rows",
+        "Modplug preferences pane removed in favor of effect-row parameters",
+        "`SoundSourceOpenMPTTest`: open, seek consistency, read-beyond-end, multiple buffer sizes (6 tests)",
+        "`TrackerEffectTest`: manifest validation, disabled passthrough, enabled processing with individual and combined DSP effects, state reset (7 tests)",
+        "Full `mixxx-test` suite passes (1195 tests)",
+        "Intermittent double-free crash under heavy library scanning \u2014 not reproduced in 8 consecutive runs; investigation ongoing",
+        "Test fix 2026-02-19: `taglibStringToEnumFileType` now excludes all openmpt tracker formats",
+        "Tested?: no (human test with real module files and DJ setup still required)"
+      ],
+      "dates": {
+        "created": "2025-10-25",
+        "review_author": "patch-ids changed vs remote"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.10oct.21-stacked-overview-waveform",
+      "status": "integrated",
+      "upstream_pr": 15516,
+      "upstream_issue": 13265,
+      "next": "Repoint the PR head \u2014 push the dated branch to `origin/feature/stacked-overview-waveform` after reviewing the diff, or close and reopen from the current ref. Then re-request review to unstale; no new reviewer feedback since the naming comment (Feb 17).",
+      "tested": "yes",
+      "specifics": [
+        "~~Remove redundant Stacked HSV and Stacked LMH renderers~~ done",
+        "~~Remove unnecessary `static_cast<int>`~~ done",
+        "~~Rename \"Stacked (RGB)\" to \"Stacked\"~~ done",
+        "All feedback addressed",
+        "Left comment 2026-02-17 re: Filtered/Stacked naming confusion \u2014 see #15996",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2025-10-21",
+        "last_comment": "2026-02-17",
+        "comment_author": "mxmilkiib",
+        "last_review": "2025-11-01",
+        "review_author": "mxmilkiib",
+        "review_state": "COMMENTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED",
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.11nov.04-controller-wizard-quick-access",
+      "status": "integrated",
+      "upstream_pr": 15577,
+      "upstream_issue": 12262,
+      "next": "Awaiting re-review \u2014 ronso0 CHANGES_REQUESTED (Nov 16) addressed Feb 18; fix-learning-wizard folded in Feb 22 (ffc28f8)",
+      "tested": "yes",
+      "specifics": [
+        "~~devicesChanged not updating menu post-startup~~ fixed \u2014 connected to mappingApplied",
+        "~~range-for style on m_controllerPages~~ done",
+        "fix-learning-wizard folded in: emit mappingStarted() before show() so prefs dialog hides before wizard appears",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2025-11-04",
+        "last_comment": "2026-02-18",
+        "comment_author": "mxmilkiib",
+        "last_review": "2025-11-16",
+        "review_author": "ronso0",
+        "review_state": "CHANGES_REQUESTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.11nov.05-deere-waveform-zoom-deck-colors",
+      "status": "integrated",
+      "upstream_pr": 16874,
+      "next": "Await review",
+      "tested": "yes (2026-08-10)",
+      "specifics": [
+        "Sets WaveformZoomContainer background to DeckBackgroundColor (was hardcoded #333333)",
+        "Changes zoom button icon fills from #d2d2d2 to #000000 for visibility on deck-colored background",
+        "Removes hardcoded background-color from style.qss (now set via XML BgColor)",
+        "Deere-only change, 5 files, 4 insertions / 4 deletions",
+        "Tested?: yes (2026-08-10)"
+      ],
+      "dates": {
+        "created": "2025-11-05",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.11nov.05-hide-unenabled-controllers",
+      "status": "integrated",
+      "upstream_pr": 15580,
+      "upstream_issue": 14275,
+      "next": "Awaiting re-review \u2014 ronso0 Nov 17 feedback addressed Feb 28: removed redundant null checks, confirmed rename already done; GitHub `reviewDecision` is REVIEW_REQUIRED (no outstanding change request)",
+      "tested": "yes",
+      "specifics": [
+        "~~Rename \"unenabled\" to \"disabled\" everywhere \u2014 config keys, function names, and UI text (ronso0)~~ done",
+        "~~Remove unnecessary null checks on tree items \u2014 always valid post-construction (ronso0)~~ done",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2025-11-05",
+        "last_comment": "2026-08-03",
+        "comment_author": "mxmilkiib",
+        "last_review": "2025-11-17",
+        "review_author": "ronso0",
+        "review_state": "COMMENTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.11nov.16-playback-position-control",
+      "status": "integrated",
+      "upstream_pr": 15617,
+      "upstream_issue": 14288,
+      "next": "Await re-review \u2014 ronso0 CHANGES_REQUESTED (2026-05-15) recorded as addressed 2026-05-26, but no comment or push is visible on the PR after 2026-02-09 and `reviewDecision` is still CHANGES_REQUESTED \u2014 UNVERIFIED, confirm before treating as addressed; CI failures are pre-existing flaky (Flatpak aarch64 network timeout, macOS x64 BeatsTranslateTest SEGFAULT \u2014 unrelated to our changes)",
+      "tested": "no",
+      "specifics": [
+        "daschuer (Feb 9): \"this feature already exists\" (pref option) \u2014 clarified: pref has no CO for runtime control",
+        "ronso0 confirmed: if it's about changing marker pos on the fly, the pref option has no CO",
+        "Adds `[Waveform],PlayMarkerPosition` ControlPotmeter (0.0\u20131.0) for runtime control",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2025-11-16",
+        "last_comment": "2026-02-09",
+        "comment_author": "mxmilkiib",
+        "last_review": "2026-05-15",
+        "review_author": "ronso0",
+        "review_state": "CHANGES_REQUESTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED",
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2025.11nov.17-deere-channel-mute-buttons",
+      "status": "integrated",
+      "upstream_pr": 15624,
+      "upstream_issue": 15623,
+      "next": "On hold - marked as DRAFT by ronso0",
+      "tested": "yes",
+      "specifics": [
+        "Marked as DRAFT by ronso0 (Feb 9)",
+        "daschuer (Feb 9): \"mute this PR until we have demand and good plan for this turntableist feature\"",
+        "Needs visual feedback for mute state in Mixxx",
+        "daschuer suggests \"unmute by cue\" is more accurate term than \"silent cue\"",
+        "ronso0 questions necessity \u2014 \"Why is the Vol fader not sufficient?\"",
+        "daschuer suggests broader approach: knob widget with integrated kill/mute feature, explore Tremolo effect for \"Transformer\" effect",
+        "Needs stronger justification or pivot to the broader knob-with-kill approach",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2025-11-17",
+        "last_comment": "2026-02-23",
+        "comment_author": "ronso0",
+        "review_author": "Feb 9"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED",
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "bugfix/2026.02feb.19-openglwindow-resize-repaint",
+      "status": "integrated",
+      "upstream_pr": 16012,
+      "next": "Await review",
+      "tested": "yes",
+      "specifics": [
+        "Restores m_dirty flag: defers extra paintGL+swapBuffers from resizeGL to next vsync",
+        "Does not fix Wayland resize lag (compositor-level issue)",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2026-02-19",
+        "last_comment": "2026-05-21",
+        "comment_author": "stale-bot",
+        "review_author": "compositor-level issue"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED",
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "bugfix/2026.02feb.19-textured-waveform-fbo-resize",
+      "status": "integrated",
+      "upstream_pr": 16010,
+      "next": "Await review",
+      "tested": "yes",
+      "specifics": [
+        "Improved: defer FBO reallocation to paintGL via m_pendingResize flag",
+        "Tested?: yes"
+      ],
+      "dates": {
+        "created": "2026-02-19",
+        "last_comment": "2026-05-21",
+        "comment_author": "stale-bot"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.02feb.20-simple-waveform-top-and-overview",
+      "status": "integrated",
+      "upstream_pr": 16021,
+      "upstream_issue": 16020,
+      "next": "Address daschuer upgrade-path issue \u2014 RGB selected before update becomes Simple after; default should remain RGB; likely combobox position stored instead of enum value",
+      "tested": "yes (2026-07-16)",
+      "specifics": [
+        "Adds Simple as an overview waveform type (amplitude envelope, signal color, stereo mirrored)",
+        "Moves Simple to top of overview waveform combobox",
+        "daschuer CHANGES_REQUESTED: upgrade path alters waveform selection \u2014 RGB becomes Simple after update",
+        "ninomp inline: unused StackedRGB enum entry \u2014 mxmilkiib confirmed cruft from branch overlap",
+        "Tested?: yes (2026-07-16)"
+      ],
+      "dates": {
+        "created": "2026-02-20",
+        "last_comment": "2026-05-28",
+        "comment_author": "mxmilkiib, stale-bot reset",
+        "last_review": "2026-05-29",
+        "review_author": "daschuer",
+        "review_state": "CHANGES_REQUESTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_REQUESTED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "bugfix/2026.02feb.21-hid-init-race-on-enumeration",
+      "status": "integrated",
+      "upstream_pr": 16838,
+      "next": "Rework per review \u2014 JoergAtGithub (Nov 7): \"Serializing is not the right fix\"; argues the real bug is Linux hidraw enumeration returning duplicate device handles. matthewslaney (Nov 21): reproduced on macOS arm64 (7 HID controllers, malloc freelist corruption in pooled `fetchReportDescriptorInBackground` threads), so not hidraw-specific; identified two further overlap sites \u2014 `HidController::open()` on the controller thread vs other fetches (plus its `hid_error(nullptr)` global-string reads), and `HidEnumerator::queryDevices()`/`~HidEnumerator()` `hid_enumerate()`/`hid_exit()` \u2014 proposed one shared `hidApiMutex()` in `hiddevice.h` (commit `49bd3ad9ce` on their fork), offered to PR it against our branch. Kept integrated meanwhile \u2014 it still guards the daily-driver crash path",
+      "tested": "yes (crash no longer reproduced; library scan completes cleanly, 33091 tracks)",
+      "specifics": [
+        "The hidraw backend of hidapi is not thread-safe; `hid_open()`/`hid_open_path()` internally call `hid_enumerate()` \u2192 `udev_enumerate_scan_devices()`",
+        "Upstream PR #15692 (Joerg, `loadHidReportDescriptorAtEnumeration2`) made each `HidController` constructor spawn a `QtConcurrent::run` background thread in `fetchReportDescriptorInBackground()` that calls `hid_open*`",
+        "With 3+ HID devices (Launchpad Pro MK3, MPD218, BeatMix4) those background threads race inside udev, corrupting the heap \u2014 manifests as `free(): chunks in smallbin corrupted` from an unrelated `free()` later (e.g. library scanner `RecursiveScanDirectoryTask` destructor)",
+        "Fix part 1: call `hid_init()` explicitly on the main thread in `HidEnumerator::queryDevices()` before `hid_enumerate()` and before any `HidController` objects are constructed",
+        "Fix part 2 (added 2026-08-05): guard the `hid_open*` calls in `fetchReportDescriptorInBackground()` with a global `std::mutex s_hidOpenMutex` so only one background fetch thread touches udev at a time \u2014 `hid_init()` alone was insufficient",
+        "Tested?: yes (crash no longer reproduced; library scan completes cleanly, 33091 tracks)"
+      ],
+      "dates": {
+        "created": "2026-02-21",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.02feb.26-waveform-menu-order",
+      "status": "integrated",
+      "upstream_pr": 16046,
+      "next": "Await re-review \u2014 addressed daschuer: removed lambda + alphabetical sort; order now set via `kValues` in `waveformwidgettype.h`",
+      "tested": "yes (1203 tests pass)",
+      "specifics": [
+        "Reorders `kValues` in `WaveformWidgetType`: Simple, Filtered, HSV, RGB, Stacked, VSyncTest",
+        "Removes alphabetical combobox sort from `DlgPrefWaveform` \u2014 factory order is display order",
+        "Old: Simple, Filtered, HSV, VSyncTest, RGB, Stacked \u2192 New: Simple, Filtered, HSV, RGB, Stacked, VSyncTest",
+        "Tested?: yes (1203 tests pass)"
+      ],
+      "dates": {
+        "created": "2026-02-26",
+        "comment_author": "no issue comments",
+        "last_review": "2026-05-26",
+        "review_author": "daschuer",
+        "review_state": "CHANGES_REQUESTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "CHANGES_ADDRESSED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "bugfix/2026.05may.01-fix-timer-test-potmeter-clamping",
+      "status": "integrated",
+      "next": "retire branch as RESOLVED, or open upstream PR only if the `set(0.0)` reset is judged worth keeping",
+      "dates": {
+        "created": "2026-05-01",
+        "rebased": "2026-12-28",
+        "updated": "2026-12-01"
+      }
+    },
+    {
+      "ref": "feature/2026.05may.03-extend-waveform-zoom-range",
+      "status": "integrated",
+      "next": "Test, then open upstream PR",
+      "tested": "no",
+      "specifics": [
+        "Extends `s_waveformMinZoom` from 1.0 \u2192 0.5 (allows 200% zoom-in, twice as detailed)",
+        "Extends `s_waveformMaxZoom` from 10.0 \u2192 80.0 (allows 1.25% zoom-out, 8\u00d7 more overview)",
+        "Fixes `DlgPrefWaveform` combo box to handle sub-1.0 zoom entries without integer cast div-by-zero",
+        "Index\u2194zoom mapping generalised via `subOneCount` offset",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2026-05-03",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      }
+    },
+    {
+      "ref": "feature/2026.08aug.08-waveform-invert-zoom-direction",
+      "status": "integrated",
+      "upstream_pr": 16928,
+      "next": "Await review",
+      "tested": "yes (2026-08-21)",
+      "specifics": [
+        "Adds invert zoom direction preference for waveform mouse wheel (4 files, 42 insertions / 12 deletions across `dlgprefwaveform.cpp/.h`, `dlgprefwaveformdlg.ui`, `wwaveformviewer.cpp`)",
+        "Tested?: yes (2026-08-21)"
+      ],
+      "dates": {
+        "created": "2026-08-08"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.08aug.22-library-waveform-uniform-time-base",
+      "status": "integrated",
+      "upstream_pr": 16925,
+      "next": "Await review",
+      "tested": "yes (2026-08-22)",
+      "specifics": [
+        "Adds `[Waveform],overview_uniform_time_base` control and `[Waveform],overview_time_base_minutes` preference (default 6.0 min) so all library overview waveforms share the same pixels-per-second ratio; short tracks occupy less than the full column width, long tracks are clipped",
+        "When uniform is on, proportional minute markers from renderer are skipped and `redrawMinuteMarkersUniform` redraws them at exact pixel positions; both paths gated on `draw_overview_minute_markers`",
+        "7 files, 230 insertions / 18 deletions across `overviewcache.cpp/.h`, `overviewdelegate.cpp/.h`, `dlgprefwaveform.cpp/.h`, `dlgprefwaveformdlg.ui`",
+        "Tested?: yes (2026-08-22)"
+      ],
+      "dates": {
+        "created": "2026-08-22",
+        "review_author": "default 6.0 min"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.03mar.09-head-split-reverse",
+      "status": "integrated",
+      "upstream_pr": 16137,
+      "upstream_issue": 14821,
+      "next": "Monitor upstream PR for review feedback or merge; rebuild integration when the PR updates",
+      "tested": "no",
+      "specifics": [
+        "Adds `[Master],head_split_reverse` ControlPushButton to invert split cue channels",
+        "When enabled, swaps left/right in split cue mode \u2014 main mix in left ear, headphone mix in right",
+        "Logic in `processHeadphones()` in `enginemixer.cpp`; TODO in PR: add to preferences panel",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2026-08-25"
+      },
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.05may.31-waveform-zoom-controlpotmeter",
+      "status": "integrated",
+      "upstream_pr": 12387,
+      "next": "Monitor upstream PR for review feedback or merge; rebuild integration when the PR updates",
+      "tested": "no",
+      "specifics": [
+        "Converts `waveform_zoom` from ControlObject to ControlPotmeter (adds `_up`, `_down`, `_set_default`)",
+        "Step size 1 \u2014 `_up`/`_down` act exactly as before",
+        "C++ alternative to #12373; manual updated via mixxxdj/manual#722",
+        "Touches `dlgprefwaveform.cpp` (merge_order 220, after all local dlgprefwaveform branches) and `Deere/style.qss`",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2026-08-25"
+      },
+      "github": {
+        "state": "OPEN",
+        "review_decision": "CHANGES_REQUESTED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.10oct.01-stacked-overview-band-colors",
+      "status": "integrated",
+      "upstream_pr": 17190,
+      "dates": {
+        "created": "2026-10-01"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "feature/2026.10oct.01-deere-stacked-band-colors",
+      "status": "integrated",
+      "upstream_pr": 17191,
+      "tested": "yes (automated \u2014 both QmlSkins params pass)",
+      "dates": {
+        "created": "2026-10-01"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "draft/2026.10oct.02-skip-tag-reparse-synchronized-tracks",
+      "status": "integrated",
+      "upstream_pr": 17202,
+      "upstream_issue": 17213,
+      "next": "Real-DJ test, flip to ready",
+      "tested": "yes (891 tests, benchmarked 2026-10-03)",
+      "specifics": [
+        "`updateTrackFromSource` skips TagLib reparse when track is Synchronized with nothing lazily mergeable",
+        "Overlaps #16979's `Once`-mode guard; this check is sync-status-based and also covers `Newer`",
+        "Tested?: yes (891 tests, benchmarked 2026-10-03)"
+      ],
+      "dates": {
+        "created": "2026-10-02"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "draft/2026.10oct.02-canonical-dir-location-cache",
+      "status": "integrated",
+      "upstream_pr": 17208,
+      "upstream_issue": 17213,
+      "next": "Real-DJ test, flip to ready",
+      "tested": "yes (FileInfo/TrackRef/GlobalTrackCache/TrackDAO/DirectoryDAO/LibraryScanner tests)",
+      "specifics": [
+        "`FileInfo::resolveCanonicalLocation` memoizes canonical dir paths, ~10 readlink walks \u2192 1 statx per file",
+        "Complementary to #16979's DB-id-first lookup (theirs skips resolution on cache hits; this covers misses)",
+        "Measured: readlink -37%, statx-for-readlink swap verified",
+        "Tested?: yes (FileInfo/TrackRef/GlobalTrackCache/TrackDAO/DirectoryDAO/LibraryScanner tests)"
+      ],
+      "dates": {
+        "created": "2026-10-02",
+        "review_author": "theirs skips resolution on cache hits; this covers misses"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "draft/2026.10oct.02-defer-track-file-sync-to-analyzer",
+      "status": "integrated",
+      "upstream_pr": 17209,
+      "upstream_issue": 17213,
+      "next": "Real-DJ test, flip to ready",
+      "tested": "yes (benchmarked 2026-10-03)",
+      "specifics": [
+        "Analyzer workers do source-file access + metadata import before decode instead of GUI thread at scheduler submission",
+        "Measured: `openat` on /media 355 \u2192 166 alone, 355 \u2192 1 with full series",
+        "Tested?: yes (benchmarked 2026-10-03)"
+      ],
+      "dates": {
+        "created": "2026-10-02",
+        "review_author": "benchmarked 2026-10-03"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "draft/2026.10oct.02-async-track-metadata-export",
+      "status": "integrated",
+      "upstream_pr": 17210,
+      "upstream_issue": 17213,
+      "next": "Address ronso0's caveats, real-DJ test, flip to ready",
+      "tested": "yes (benchmarked 2026-10-03)",
+      "specifics": [
+        "Dedicated `TrackMetadataExport` worker serializes tag write-backs off the GUI thread; GUI enqueues snapshots on save",
+        "Worker writes `source_synchronized_at` via pooled DB connection; drains queue at shutdown with progress logging (added 2026-10-03, commit `10dbb6c825`)",
+        "Measured (strace, 60 s analysis window on NFS): 30 exports on `[Main]` \u2192 0, all on `TrackMetadataExport #1`",
+        "ronso0 (2026-10-24): nothing worrying on brief look, tempted to try in production branch; caveat \u2014 dirty tracks modified further (played, play count) while queued for export, was that considered? Also: the shutdown drain suffers from #16191",
+        "Tested?: yes (benchmarked 2026-10-03)"
+      ],
+      "dates": {
+        "created": "2026-10-02",
+        "last_comment": "2026-10-24",
+        "comment_author": "ronso0"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "bugfix/2026.10oct.02-scannertask-null-global-dtor",
+      "status": "integrated",
+      "next": "Open upstream PR \u2014 null-deref on scanner teardown, reproduced twice with core dumps (integration + stock upstream baseline); reference in #17213",
+      "tested": "yes (build + clang-format)",
+      "dates": {
+        "created": "2026-10-03",
+        "updated": "2026-10-03"
+      }
+    },
+    {
+      "ref": "bugfix/2026.10oct.03-batch-track-selection-restore",
+      "status": "integrated",
+      "next": "Open upstream PR \u2014 completes the #15973 pattern for the two sort-restore paths it missed (selectTracksById, selectTracksByPosition); reproduced as multi-minute 100% CPU freeze on crate switch",
+      "tested": "yes (build + clang-format)",
+      "dates": {
+        "created": "2026-10-03",
+        "updated": "2026-10-03"
+      }
+    },
+    {
+      "ref": "bugfix/2026.10oct.01-visual-playpos-ring-depth",
+      "status": "integrated",
+      "next": "Open upstream PR",
+      "tested": "UNVERIFIED",
+      "dates": {
+        "created": "2026-10-01",
+        "updated": "2026-12-01"
+      }
+    },
+    {
+      "ref": "feature/2026.12dec.30-star-rating-color-property",
+      "status": "integrated",
+      "next": "Decide whether to open an upstream PR",
+      "tested": "yes (standalone build plus human integration visual test)",
+      "specifics": [
+        "Adds `starRatingColor` for filled stars in the library table",
+        "Adds `starRatingColor` and `starRatingEmptyColor` to `WStarRating`",
+        "Invalid or unset colors fall back to the inherited painter brush",
+        "Tested?: yes (standalone build plus human integration visual test)"
+      ],
+      "dates": {
+        "created": "2026-12-30",
+        "updated": "2026-12-30"
+      }
+    },
+    {
+      "ref": "feature/2026.12dec.31-track-widget-group-menu",
+      "status": "integrated",
+      "next": "Human-test the Deere Redo preparation layout, then decide whether to open an upstream PR",
+      "tested": "UNVERIFIED (isolated XCB interaction test before branch split; standalone branch build and integration gate pending)",
+      "specifics": [
+        "Adds opt-in `<ShowTrackMenuOnRightClick>` descendant filtering to `TrackWidgetGroup`",
+        "Ordinary buttons in opted-in rows show the deck track menu instead of running right-click secondary actions",
+        "Set hotcue cues and effect parameter buttons keep their own context menus",
+        "Tested?: UNVERIFIED (isolated XCB interaction test before branch split; standalone branch build and integration gate pending)"
+      ],
+      "dates": {
+        "created": "2026-12-31",
+        "updated": "2026-12-31"
+      }
+    },
+    {
+      "ref": "feature/2025.12dec.09-ableton-link",
+      "status": "integrated"
+    },
+    {
+      "ref": "feature/2027.01jan.01-overview-beats-between-markers",
+      "status": "integrated",
+      "upstream_issue": 13629,
+      "next": "Dogfood in the integrated build, then decide whether to open an upstream PR",
+      "tested": "yes (integration build 3a46035ad6, xvfb runtime verification 2027-01-01: integer and fractional section counts exact for interior sections, too-narrow suppression confirmed, live preferences toggle Off/Beats/Bars-and-beats confirmed, merged waveform preferences layout correct; end-of-track sections count one beat less than naive track-length math, consistent with beatgrid coverage rather than a counting bug - watch during dogfooding)",
+      "specifics": [
+        "Draws the beat count of each section between hotcues and intro/outro markers in the deck waveform overview, centered in the section; track start/end count as implicit boundaries",
+        "Fractional lengths shown with one decimal, beat-exact sections as integers; too-narrow sections are left blank",
+        "Counts use fractional beat positions interpolated between adjacent beats, correct for non-constant tempo (BeatMap)",
+        "Labels prerendered once per cue/beatgrid/resize/track change, not per paint",
+        "Waveform preferences Off/Beats/Bars-and-beats selector (\"Beats between markers\", default Beats) wired through `[Waveform],overview_section_beats`; bars mode draws the bar count (four beats, no time-signature concept) above the beat count",
+        "Merge interaction: additive-adjacent conflicts with feature/2026.08aug.22-library-waveform-uniform-time-base in the three dlgprefwaveform files are resolved by rerere training (resolutions recorded 2027-01-01, replay verified with xmllint + uic); note the dlgprefwaveform.cpp union needs a manual closing-brace fix at the shared function tail when retraining",
+        "Tested?: yes (integration build 3a46035ad6, xvfb runtime verification 2027-01-01: integer and fractional section counts exact for interior sections, too-narrow suppression confirmed, live preferences toggle Off/Beats/Bars-and-beats confirmed, merged waveform preferences layout correct; end-of-track sections count one beat less than naive track-length math, consistent with beatgrid coverage rather than a counting bug - watch during dogfooding)"
+      ],
+      "dates": {
+        "created": "2027-01-01",
+        "updated": "2027-01-01"
+      }
+    },
+    {
+      "ref": "feature/2027.01jan.01-batch-hotcue-controls",
+      "status": "integrated",
+      "next": "Human-test the Deere Redo prep-mode buttons, then decide whether to open an upstream PR",
+      "tested": "yes (standalone branch build: 34/34 HotcueControlTest tests, pinned clang-format; integration merge 45783018fe build: 34/34 HotcueControlTest tests)",
+      "specifics": [
+        "Adds `[ChannelN],hotcue_create_leadup_drop`, creating beat-relative hotcues at -256, -192, -128, -64, -32, -16, the current position, and +128 beats without moving the playhead",
+        "Creation honours quantize, skips out-of-track positions and existing hotcues within 100 ms, uses the first empty hotcue slots, and applies fixed labels/colors; the first label is the mathematically consistent `-256` rather than the Launchpad script's apparent `-265` typo",
+        "Adds `[ChannelN],hotcue_clear_all`, removing every cue occupying a hotcue slot, including saved loop and jump cues, while leaving the main cue and intro/outro markers intact",
+        "Exposes both controls in the controller picker and legacy skin tooltips; the local Deere Redo prep-mode skin change binds them to separate create/clear buttons but remains uncommitted in its own repository",
+        "Tested?: yes (standalone branch build: 34/34 HotcueControlTest tests, pinned clang-format; integration merge 45783018fe build: 34/34 HotcueControlTest tests)"
+      ],
+      "dates": {
+        "created": "2027-01-01",
+        "updated": "2027-01-01"
+      }
+    },
+    {
+      "ref": "feature/2026.08aug.23-register-middle-side-button-events",
+      "status": "integrated",
+      "next": "Test, decide whether to open an upstream PR",
+      "dates": {
+        "created": "2026-08-23",
+        "updated": "2026-08-23"
+      }
+    },
+    {
+      "ref": "feature/2026.08aug.23-register-middle-wheel-scroll",
+      "status": "integrated",
+      "next": "Test, decide whether to open an upstream PR",
+      "dates": {
+        "created": "2026-08-23",
+        "updated": "2026-08-23"
+      }
+    },
+    {
+      "ref": "feature/2027.01jan.01-relative-knob-control",
+      "status": "integrated"
+    },
     {
       "ref": "feature/2025.10oct.17-library-column-hotcue-count",
       "sha": "ffb48a5df4d34966a2ce18662f56e26ac8ca88b2",
       "status": "excluded",
-      "note": "Library hotcue-count column. Ported into the fleet registry but deliberately never integrated: it migrates the library database schema (res/schema.xml, trackschema.h), so building it into the fleet would make the fleet database incompatible with unpatched Mixxx."
+      "note": "Library hotcue-count column. Ported into the fleet registry but deliberately never integrated: it migrates the library database schema (res/schema.xml, trackschema.h), so building it into the fleet would make the fleet database incompatible with unpatched Mixxx.",
+      "upstream_pr": 15462,
+      "upstream_issue": 15461,
+      "next": "Resolve the head mismatch and the closed-issue question before touching the schema work",
+      "tested": "no",
+      "specifics": [
+        "PR marked stale (Jan 17 2026) \u2014 needs activity to unstale",
+        "Broad discussion about whether hotcue count column is the right approach vs a \"prepared\" state flag (daschuer, ronso0)",
+        "Potential pie chart icon instead of plain number (daschuer suggestion)",
+        "Related to hotcues-on-overview-waveform PR #15514 (acolombier suggested rendering hotcues in overview column instead)",
+        "Schema change v39\u2192v40 \u2014 will conflict with other schema changes",
+        "Removed from integration: cross-thread SQLite crash (Qt::DirectConnection cuesUpdated lambda runs updateTrackHotcueCount on engine thread)",
+        "Crash fixed in branch: cuesUpdated now uses AutoConnection + DB-counting overload; CueDAO::updateTrackHotcueCount(TrackId) made public",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2025-10-17",
+        "last_comment": "2026-01-17",
+        "comment_author": "stale-bot",
+        "review_author": "local ref only",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
     },
     {
       "ref": "feature/2025.11nov.16-catalogue-number-column",
       "sha": "2ce2490deb80219ff198e9598baadac9a997b506",
       "status": "excluded",
-      "note": "Catalogue number column, same exclusion as hotcue-count: migrates the library database schema and extends taglib metadata reading."
+      "note": "Catalogue number column, same exclusion as hotcue-count: migrates the library database schema and extends taglib metadata reading.",
+      "upstream_pr": 15616,
+      "upstream_issue": 12583,
+      "next": "Await review",
+      "tested": "no",
+      "specifics": [
+        "acolombier left review comment 2026-02-14; replied 2026-02-15",
+        "Schema migration revision 40 \u2014 will conflict with hotcue-count branch (also schema change)",
+        "Removed from integration: schema change; keeping integration at upstream schema v40 until schema branches are stable",
+        "Uses MusicBrainz Picard tag mapping conventions",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2025-11-16",
+        "comment_author": "no issue comments",
+        "last_review": "2026-02-15",
+        "review_author": "mxmilkiib",
+        "review_state": "COMMENTED",
+        "rebased": "2026-12-28",
+        "updated": "2026-09-11"
+      },
+      "local_review_state": [
+        "REVIEW_REQUIRED"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": false,
+        "refreshed": "2027-01-02"
+      }
     },
     {
       "ref": "feature/2025.10oct.08-utf8-string-controls",
@@ -35,13 +976,24 @@
       "ref": "latenight-16-hotcues-test",
       "sha": "95f46f69721d271975416e4bd55889bc970a10ad",
       "status": "archived",
-      "note": "Latenight skin 16-hotcue test hack. Dropped from the fleet."
+      "note": "Latenight skin 16-hotcue test hack. Dropped from the fleet.",
+      "next": "Test, decide whether to open an upstream PR or fold into deere-hotcue-count-selector",
+      "dates": {
+        "created": "2026-08-24",
+        "updated": "2026-08-24"
+      }
     },
     {
       "ref": "feature/2026.12dec.31-overview-waveform-viewport",
       "sha": "dfab487f8011f01792dfa87a04f3676b901d5829",
       "status": "excluded",
-      "note": "Viewport indicator on the overview waveform, showing which portion the zoomed scrolling waveform displays. Work in progress, registered to preserve it; not yet integrated because it is unfinished."
+      "note": "Viewport indicator on the overview waveform, showing which portion the zoomed scrolling waveform displays. Work in progress, registered to preserve it; not yet integrated because it is unfinished.",
+      "next": "Finish the work and commit it, then decide on integration",
+      "tested": "no",
+      "dates": {
+        "created": "2026-12-31",
+        "updated": "2026-12-31"
+      }
     },
     {
       "ref": "bugfix/2026.09sep.11-overview-rgb-colors",
@@ -54,6 +1006,60 @@
       "sha": "d585b6102fdfdd1c1837bc71ebad91925d0ac493",
       "status": "archived",
       "note": "Dangling QmlCoreServices singleton fix, upstreamed as mixxxdj/mixxx#17066 and merged into main 2026-11-24 (merge commit 9b38fdab90, branch tip content-identical). Was a secondary patch, never in the pinned fleet. Branch redundant."
+    },
+    {
+      "ref": "feature/2026.08aug.23-deere-hotcue-count-selector",
+      "status": "wip",
+      "note": "Registered by outline extraction; status provisional pending curation.",
+      "upstream_pr": 16932,
+      "next": "Finish testing, mark as ready for review",
+      "tested": "no",
+      "specifics": [
+        "Commits: `e4da42d283` LateNight: add 16 hotcues option; `999e389f91` Deere: rework hotcue count selector using WidgetStack",
+        "ronso0 published related LateNight 16-hotcues mod #16934; adjusted to work like #16934 with #16941",
+        "Tested?: no"
+      ],
+      "dates": {
+        "created": "2026-08-23",
+        "last_comment": "2026-08-25",
+        "comment_author": "mxmilkiib",
+        "updated": "2026-08-25"
+      },
+      "local_review_state": [
+        "DRAFT"
+      ],
+      "github": {
+        "state": "OPEN",
+        "review_decision": "REVIEW_REQUIRED",
+        "draft": true,
+        "refreshed": "2027-01-02"
+      }
+    },
+    {
+      "ref": "draft/2025.10oct.21-tracker-module-stems",
+      "status": "local",
+      "note": "Registered by outline extraction; status provisional pending curation.",
+      "next": "Archived \u2014 `openmpt::module::set_channel_mute_status` is absent from the stable C++ API (verified against libopenmpt 0.8.6); no alternative mute/channel-render method found. Depends on replace-libmodplug-with-libopenmpt (#15519) being accepted first. Worktree removed.",
+      "dates": {
+        "created": "2025-10-21",
+        "rebased": "2026-08-03",
+        "updated": "2026-08-10"
+      }
+    },
+    {
+      "ref": "bugfix/2026.02feb.19-wglwidget-xcb-resize-gap",
+      "status": "local",
+      "note": "Registered by outline extraction; status provisional pending curation.",
+      "next": "Archive or delete branch",
+      "specifics": [
+        "Attempted WA_PaintOnScreen on WGLWidget to reduce XCB resize gap",
+        "Abandoned: WGLWidget lacks paintEngine(), WA_PaintOnScreen causes heap corruption abort",
+        "Gap is inherent to QOpenGLWindow+createWindowContainer; no viable fix"
+      ],
+      "dates": {
+        "created": "2026-02-19",
+        "updated": "2026-02-19"
+      }
     }
   ]
 }
