@@ -1,0 +1,22 @@
+{
+  "comment": "Push-gate publication policy for the fleet. Test data (test_exclusions, order_sensitive_tests) lives in manifest.json because it affects validation outcomes; this file carries policy that is not assembly input. Read by hooks/pre-push-branches.sh (hook v2).",
+  "hook_version": 2,
+  "private_commit_email": "git@milkmiruku.com",
+  "infrastructure_files": [
+    ".github/workflows/mixxx-milkii-integration-auto-promote.yml",
+    ".github/workflows/develop.yml",
+    ".github/workflows/mixxx-milkii-integration-manjaro-release.yml",
+    ".github/workflows/pre-commit.yml",
+    "INTEGRATION.md",
+    "mixxx-milkii-integration-gdb-run.sh",
+    "mixxx-milkii-integration-pre-push.sh",
+    "mixxx-milkii-integration-push-changed-throttled.sh",
+    "mixxx-milkii-integration-update-branches.sh"
+  ],
+  "carve_out_ref_patterns": [
+    "draft/*-resolution",
+    "integrating",
+    "integrated",
+    "integration"
+  ]
+}

@@ -117,14 +117,16 @@ operationally important on one machine.
   manifest hash. Only an exact pass is accepted. There are no
   dirty-pass or close-enough exceptions. A manifest change invalidating
   many sentinels at once is the design working, NOT a mass regression.
-- **Resolution refs revalidate fully.** The sentinel binds the pushed
-  range, so pushing a resolution draft ref never rides the sentinel its
-  branch push earned - the resolution's history differs by construction.
-  The merge-range carve-out skips only style and infrastructure checks;
-  the build/test validation always re-runs. The revalidation is
-  substantively redundant (the worktree content is unchanged) but the
-  hook cannot know that. A lighter mechanism is a design question, not
-  license to bypass.
+- **Sentinels bind the validated tree, and MUST be written on pass.**
+  The signature covers the worktree HEAD, test binary freshness, build
+  configuration, linked-library state, the test-data hash, and the hook
+  version. It deliberately does NOT cover assembly pins or branch
+  inventory: branch validation does not depend on what other branches
+  exist, and coupling them manufactures mass invalidation. Correction
+  of the record: the resolution-draft revalidation of 2027-01-02 was
+  not caused by differing push ranges, as initially documented - it
+  happened because the legacy hook never wrote sentinels at all, making
+  every push a full revalidation. That defect is fixed in hook v2.
 - **Build type.** Primary builds use `RelWithDebInfo`. A deliberate
   consequence: `DEBUG_ASSERT` is compiled out locally while upstream
   coverage CI builds Debug and can fail after a local pass. That is a
@@ -241,17 +243,24 @@ The fork keeps `integrating`/`integrated` promotion branches and the
 local shell scripts (`update-branches`, `pre-push`, throttled push).
 These predate the manifest system and are being migrated:
 
-- The pre-push hook still parses the frozen embedded manifest inside
-  the legacy `INTEGRATION.md` for test exclusions, order-sensitive
-  tests, and protected files. That document is deprecated as a human
-  interface but remains load-bearing for local machinery until the
-  hook reads `manifest.json` directly. `manifest.json` now carries
-  `order_sensitive_tests`; the remaining work is the repoint itself,
-  which invalidates manifest-hash-bound sentinels by design and
-  should be scheduled deliberately. Order-sensitive isolation matters
-  only for local monolithic suite runs: the package workflow uses
-  `gtest_discover_tests`, so every CI test already executes in its
-  own process.
+- Hook v2 supersedes the embedded-manifest coupling. Publication
+  policy splits by nature: test data (`test_exclusions`,
+  `order_sensitive_tests`) lives in `manifest.json` because it affects
+  validation outcomes; publication policy (`infrastructure_files`,
+  the private commit address, carve-out ref patterns, hook version)
+  lives in `gate.json` because it is not assembly input. The sentinel
+  hash covers only validation-relevant data, so editing either file
+  invalidates exactly what it affects. The embedded manifest in the
+  legacy `INTEGRATION.md` is no longer read by any machinery.
+- Order-sensitive isolation matters only for local monolithic suite
+  runs: the package workflow uses `gtest_discover_tests`, so every CI
+  test already executes in its own process.
+- The hooks are universal artifacts templated by the starter
+  repository: `hooks/pre-push-branches.sh` validates branch pushes to
+  the fork, `hooks/pre-push-instance.sh` verifies assembly before
+  instance pushes. Host coupling is confined to
+  `~/.config/mixxx-integration/config.sh`, which points at the
+  instance checkout and cache directories.
 - The legacy system required rebasing because assembly was
   cherry-pick-free merging in working-copy order with rerere. The
   pinned system assembles with `git merge-tree` in memory; rerere is
