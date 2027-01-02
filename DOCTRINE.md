@@ -117,6 +117,14 @@ operationally important on one machine.
   manifest hash. Only an exact pass is accepted. There are no
   dirty-pass or close-enough exceptions. A manifest change invalidating
   many sentinels at once is the design working, NOT a mass regression.
+- **Resolution refs revalidate fully.** The sentinel binds the pushed
+  range, so pushing a resolution draft ref never rides the sentinel its
+  branch push earned - the resolution's history differs by construction.
+  The merge-range carve-out skips only style and infrastructure checks;
+  the build/test validation always re-runs. The revalidation is
+  substantively redundant (the worktree content is unchanged) but the
+  hook cannot know that. A lighter mechanism is a design question, not
+  license to bypass.
 - **Build type.** Primary builds use `RelWithDebInfo`. A deliberate
   consequence: `DEBUG_ASSERT` is compiled out locally while upstream
   coverage CI builds Debug and can fail after a local pass. That is a
