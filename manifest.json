@@ -2,7 +2,7 @@
   "repository": "mxmilkiib/mixxx",
   "base": "main",
   "base_sha": "c639375e5bfe3a642beda3ee8a7572a26c51b11f",
-  "tree": "efc71dec6783746b0d943cbe653cd0ab0396dfa3",
+  "tree": "d30c621aa41347c05ee3b9d0862b308ee0092ab6",
   "branches": [
     {
       "ref": "feature/2026.12dec.28-js-hotcue-labels",
@@ -180,6 +180,10 @@
     {
       "ref": "feature/2027.01jan.01-relative-knob-control",
       "sha": "814e25a73e21ed0ded8d521e9344aade06347bfa"
+    },
+    {
+      "ref": "bugfix/2027.01jan.01-key-notation-test-isolation",
+      "sha": "f19fdb7bb0f013ae88199f958e50643726b4cb41"
     }
   ],
   "test_exclusions": [],
