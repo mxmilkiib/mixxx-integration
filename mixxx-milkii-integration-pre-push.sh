@@ -259,9 +259,11 @@ for update in "${UPDATES[@]}"; do
         exit 1
     fi
     case "$remote_ref" in
-        refs/heads/integration|refs/heads/integrating|refs/heads/integrated)
+        refs/heads/integration|refs/heads/integrating|refs/heads/integrated|refs/heads/draft/*-resolution)
             # Promotion branches carry merge commits from multiple feature
             # branches; each branch was already format-checked individually.
+            # Resolution draft refs carry the merge chain for curated assembly
+            # resolutions, which is the same species of merge-commit range.
             # Per-file formatting cannot traverse merge-commit ranges, and the
             # infrastructure file check is also skipped for these refs.
             continue
