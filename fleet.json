@@ -46,8 +46,8 @@
     {
       "ref": "bugfix/2026.09sep.11-overview-rgb-colors",
       "sha": "0c2e834a73334c9ee9eec0c451508ed717893612",
-      "status": "pending-upstream",
-      "note": "One-commit fix: overview renderer ignores the configured RGB waveform colors. Should be resolved by upstreaming rather than fleet integration."
+      "status": "archived",
+      "note": "Overview renderer RGB color fix, upstreamed as mixxxdj/mixxx#17065 and merged into 2.6 and main (upstream commit ffd04477c0, content-identical). Branch redundant, kept only as a record."
     }
   ]
 }
