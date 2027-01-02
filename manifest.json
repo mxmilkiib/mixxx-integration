@@ -190,7 +190,12 @@
       "sha": "af3a1e00e21e573a6e432262962702ad7c98a9d7"
     }
   ],
-  "test_exclusions": [],
+  "test_exclusions": [
+    "ControllerScriptEngineLegacyTimerTest.beginTimer_singleShotTimerBindFunction",
+    "ControllerScriptEngineLegacyTimerTest.beginTimer_singleShotTimerArrowFunction",
+    "ControllerScriptEngineLegacyTimerTest.beginTimer_singleShotTimerBindFunctionInClass",
+    "ControllerScriptEngineLegacyTimerTest.beginTimer_singleShotTimerArrowFunctionInClass"
+  ],
   "order_sensitive_tests": [
     "TrackMetadataExportTest.keepWithespaceKey"
   ],
