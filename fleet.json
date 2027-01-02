@@ -1060,6 +1060,28 @@
         "created": "2026-02-19",
         "updated": "2026-02-19"
       }
+    },
+    {
+      "ref": "bugfix/2027.01jan.01-key-notation-test-isolation",
+      "status": "integrated",
+      "specifics": [
+        "Resets the process-global custom key notation in ControllerScriptEngineLegacyTest TearDown; JavascriptPlayerProxy_KeyNotation installs it and never restores it, so metadata tests later in the same process saw enum-style key text such as B_FLAT_MINOR instead of the traditional fallback",
+        "Matches what qmlkeyutilstest already does",
+        "This is the upstream-shaped fix for the poisoning behind the order-sensitive TrackMetadataExportTest.keepWithespaceKey isolation entry in the manifest"
+      ],
+      "dates": {
+        "created": "2027-01-01"
+      }
+    },
+    {
+      "ref": "bugfix/2027.01jan.01-wkey-text-vertical-alignment",
+      "status": "integrated",
+      "specifics": [
+        "Draws the WKey key text one pixel lower; the centered text sat flush against the top of the frame content rect, visually high against the split color bar"
+      ],
+      "dates": {
+        "created": "2027-01-01"
+      }
     }
   ]
 }
