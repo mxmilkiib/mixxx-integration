@@ -2,7 +2,7 @@
   "repository": "mxmilkiib/mixxx",
   "base": "main",
   "base_sha": "c639375e5bfe3a642beda3ee8a7572a26c51b11f",
-  "tree": "ce1be05fda9ce8afb89930709835677dab443a70",
+  "tree": "efc71dec6783746b0d943cbe653cd0ab0396dfa3",
   "branches": [
     {
       "ref": "feature/2026.12dec.28-js-hotcue-labels",
@@ -176,6 +176,10 @@
         "feature/2026.08aug.23-register-middle-side-button-events"
       ],
       "resolution": "a6c1c6f741fe69831d5b478b6c3950abbf2a1084"
+    },
+    {
+      "ref": "feature/2027.01jan.01-relative-knob-control",
+      "sha": "814e25a73e21ed0ded8d521e9344aade06347bfa"
     }
   ],
   "test_exclusions": [],
