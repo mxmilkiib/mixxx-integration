@@ -17,7 +17,7 @@
       "ref": "feature/2025.10oct.08-utf8-string-controls",
       "sha": "ee9b439a862c561d5fc54ae2a886b1b9d2880d6d",
       "status": "archived",
-      "note": "Legacy UTF-8 string control system, superseded by the integrated feature/2026.12dec.28-js-hotcue-labels. Dropped from the fleet. Fork PR #1 is still open against it."
+      "note": "Legacy UTF-8 string control system, superseded by the integrated feature/2026.12dec.28-js-hotcue-labels. Dropped from the fleet; branches deleted locally and remotely, fork PR #1 closed with a supersession note."
     },
     {
       "ref": "feature/2025.09sep.25-hotcue-labelling",
@@ -48,6 +48,12 @@
       "sha": "0c2e834a73334c9ee9eec0c451508ed717893612",
       "status": "archived",
       "note": "Overview renderer RGB color fix, upstreamed as mixxxdj/mixxx#17065 and merged into 2.6 and main (upstream commit ffd04477c0, content-identical). Branch redundant, kept only as a record."
+    },
+    {
+      "ref": "bugfix/2026.09sep.11-qml-coreservices-singleton-lifetime",
+      "sha": "d585b6102fdfdd1c1837bc71ebad91925d0ac493",
+      "status": "archived",
+      "note": "Dangling QmlCoreServices singleton fix, upstreamed as mixxxdj/mixxx#17066 and merged into main 2026-11-24 (merge commit 9b38fdab90, branch tip content-identical). Was a secondary patch, never in the pinned fleet. Branch redundant."
     }
   ]
 }
