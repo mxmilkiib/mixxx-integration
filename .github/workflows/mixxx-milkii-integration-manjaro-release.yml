@@ -535,6 +535,104 @@ jobs:
           grep -q '^manjaro_branch=stable$' "${STABLE_PACKAGE_NAME}.provenance.txt"
           grep -q '^manjaro_branch=unstable$' "${UNSTABLE_PACKAGE_NAME}.provenance.txt"
 
+      - name: "Check out the pinned manifest"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: "Render pull request section"
+        id: prlist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+
+          def load_manifest():
+              path = pathlib.Path("manifest.json")
+              if path.exists():
+                  return json.loads(path.read_text())
+              text = pathlib.Path("INTEGRATION.md").read_text()
+              return json.loads(
+                  text.split("<!-- MIXXX_INTEGRATION_MANIFEST_START -->")[1]
+                  .split("```json")[1]
+                  .split("```")[0]
+              )
+
+          def markdown_escape(text):
+              return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+
+          def plural(count, singular):
+              return singular if count == 1 else singular + "s"
+
+          def date_only(value):
+              return value[:10] if value else "unknown"
+
+          manifest = load_manifest()
+          lines = []
+          for branch in manifest.get("branches", []):
+              ref = branch["ref"]
+              sha = branch["sha"]
+              pr = None
+              result = subprocess.run(
+                  ["gh", "api", f"repos/mxmilkiib/mixxx/pulls?head=mxmilkiib:{ref}&state=all&per_page=1"],
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL,
+                  text=True,
+              )
+              if result.returncode == 0:
+                  try:
+                      entries = json.loads(result.stdout)
+                  except json.JSONDecodeError:
+                      entries = []
+                  if entries:
+                      number = entries[0]["number"]
+                      detail = subprocess.run(
+                          ["gh", "api", f"repos/mxmilkiib/mixxx/pulls/{number}"],
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL,
+                          text=True,
+                      )
+                      if detail.returncode == 0:
+                          try:
+                              pr = json.loads(detail.stdout)
+                          except json.JSONDecodeError:
+                              pr = None
+              if pr:
+                  number = pr["number"]
+                  title = markdown_escape(" ".join((pr.get("title") or "untitled").split()))
+                  url = pr.get("html_url") or f"https://github.com/mxmilkiib/mixxx/pull/{number}"
+                  created = date_only(pr.get("created_at"))
+                  updated = date_only(pr.get("updated_at"))
+                  comments = pr.get("comments") or 0
+                  review_comments = pr.get("review_comments") or 0
+                  commits = pr.get("commits") or 0
+                  state = "merged" if pr.get("merged_at") else pr.get("state") or "open"
+                  review_suffix = ""
+                  if review_comments:
+                      review_suffix = f" (+{review_comments} review {plural(review_comments, 'comment')})"
+                  state_suffix = "" if state == "open" else f", {state}"
+                  lines.append(
+                      f"- [#{number} - {title}]({url}) - created {created}, "
+                      f"last updated {updated}, {comments} {plural(comments, 'comment')}"
+                      f"{review_suffix}, {commits} {plural(commits, 'commit')}{state_suffix}"
+                  )
+              else:
+                  lines.append(
+                      f"- `{ref}` at [`{sha[:10]}`](https://github.com/mxmilkiib/mixxx/commit/{sha})"
+                      " - no pull request"
+                  )
+
+          section = "\n".join(lines) if lines else "- None"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("section<<PRSECTION_END\n")
+              out.write(section + "\n")
+              out.write("PRSECTION_END\n")
+          PY
+
       - name: "Create GitHub prerelease"
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
@@ -568,6 +666,12 @@ jobs:
             sha256sum -c ${{ needs.manifest.outputs.unstable_package_name }}.sha256
             sudo pacman -U ${{ needs.manifest.outputs.unstable_package_name }}
             ```
+
+            ### Pull requests
+
+            ${{ steps.prlist.outputs.section }}
+
+            Pull request metadata was fetched when this prerelease was created. Branches without a pull request on the source fork are listed with their pinned commit.
 
             ### Notes
 
