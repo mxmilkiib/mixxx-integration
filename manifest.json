@@ -2,7 +2,7 @@
   "repository": "mxmilkiib/mixxx",
   "base": "main",
   "base_sha": "c639375e5bfe3a642beda3ee8a7572a26c51b11f",
-  "tree": "7114f436a7871bffebc28838ef7477549589b3ab",
+  "tree": "ce1be05fda9ce8afb89930709835677dab443a70",
   "branches": [
     {
       "ref": "feature/2026.12dec.28-js-hotcue-labels",
@@ -167,14 +167,15 @@
     },
     {
       "ref": "feature/2026.08aug.23-register-middle-side-button-events",
-      "sha": "bcf99a14d89ff827ed713122c9c059138db43343"
+      "sha": "e3176277a4301adc673b0005fb79ac23cdfad15b"
     },
     {
       "ref": "feature/2026.08aug.23-register-middle-wheel-scroll",
-      "sha": "8f221c4e513bb6e7d6b2c0a100f51ad44028815f",
+      "sha": "85d297b5ac37e9c6458074797f42e4d6b71f926a",
       "depends_on": [
         "feature/2026.08aug.23-register-middle-side-button-events"
-      ]
+      ],
+      "resolution": "a6c1c6f741fe69831d5b478b6c3950abbf2a1084"
     }
   ],
   "test_exclusions": [],
