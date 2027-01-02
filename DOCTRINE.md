@@ -237,8 +237,13 @@ These predate the manifest system and are being migrated:
   the legacy `INTEGRATION.md` for test exclusions, order-sensitive
   tests, and protected files. That document is deprecated as a human
   interface but remains load-bearing for local machinery until the
-  hook reads `manifest.json` directly. `manifest.json` does not yet
-  carry `order_sensitive_tests` - a known migration gap.
+  hook reads `manifest.json` directly. `manifest.json` now carries
+  `order_sensitive_tests`; the remaining work is the repoint itself,
+  which invalidates manifest-hash-bound sentinels by design and
+  should be scheduled deliberately. Order-sensitive isolation matters
+  only for local monolithic suite runs: the package workflow uses
+  `gtest_discover_tests`, so every CI test already executes in its
+  own process.
 - The legacy system required rebasing because assembly was
   cherry-pick-free merging in working-copy order with rerere. The
   pinned system assembles with `git merge-tree` in memory; rerere is

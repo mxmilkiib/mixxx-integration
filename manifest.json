@@ -179,6 +179,9 @@
     }
   ],
   "test_exclusions": [],
+  "order_sensitive_tests": [
+    "TrackMetadataExportTest.keepWithespaceKey"
+  ],
   "package_sources": {
     "container": "manjarolinux/base@sha256:bbf1f1d746f28e138eea610e140d2f28cbb5b7c5da2fbff034b883527aa604e9",
     "taglib1": {
